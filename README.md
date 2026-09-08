@@ -94,7 +94,7 @@ The dashboard contract is stable, with one deliberate change from the core
 restructure: the optimizer moves from a synchronous request to an async job
 (`POST /optimize/jobs` returns a job id, the dashboard polls
 `GET /optimize/jobs/{id}` until the Pareto front is ready). Decisions live in
-`../docs/ideas/orca-core-event-transport.md`.
+`../orca-core/docs/ORCA_ARSITEKTUR.md`.
 
 ## Integration
 

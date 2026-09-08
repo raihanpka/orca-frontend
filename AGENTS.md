@@ -84,5 +84,4 @@ multiplier badge`.
   dashboard.
 - `orca-core/docs/ORCA_PRD.md`: UI information architecture and screen
   requirements (sections 17 to 20).
-- `../docs/ideas/orca-core-restructure.md`: target architecture and the
-  event contract the dashboard will consume.
+- `orca-core/docs/ORCA_ARSITEKTUR.md`: target architecture dan kontrak event yang dikonsumsi dashboard.
