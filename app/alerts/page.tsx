@@ -264,7 +264,7 @@ export default function AlertsPage() {
                   <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">Provider Response</div>
                   <div className="bg-slate-800 text-slate-300 font-mono text-xs rounded-md p-4 whitespace-pre overflow-x-auto">
 {`{
-  "provider": "Fonnte API",
+  "provider": "internal",
   "status": 200,
   "message_id": "msg-${selectedAlert.shipment_id.slice(0, 6)}",
   "timestamp": "${new Date(selectedAlert.created_at).getTime()}",
