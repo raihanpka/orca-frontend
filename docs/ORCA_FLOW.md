@@ -242,8 +242,10 @@ Zero page navigations between step 1 and step 5.
 
 ## Not Doing
 
-- WebSocket or SSE transport in this refactor. Default stays SWR polling per
-  current policy. Realtime push only with proof plus strict pre deploy tests.
+- Realtime transport in this refactor. Default stays SWR polling (compose self
+  host, no serverless limits, so the call is purely on need). SSE on top of
+  SWR when one way push proves better; WebSocket only for real two way needs.
+  Either way with proof plus strict pre deploy tests.
 - New visual language or design system swap. BLUE plus shadcn stays.
 - Frontend unit test suite. Barred by `AGENTS.md` without explicit approval.
 - Contract changes in `lib/api.ts`. PRD section 16 stays frozen.
