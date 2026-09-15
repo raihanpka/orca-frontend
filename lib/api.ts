@@ -21,7 +21,7 @@ export type Shipment = {
   distance_km?: number | null;
   load_weight_kg?: number | null;
   status: string;
-  intervention_recommended?: string | null;
+  intervention_recommended?: boolean | null;
 };
 
 export type ShipmentDetail = {
