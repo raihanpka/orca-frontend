@@ -67,13 +67,12 @@ and strong visual priority.
 
 ## Performance Contract
 
-- SWR owns all polling data. No ad hoc fetch inside components.
+- Rendering follows `docs/ORCA_RENDERING.md`. SWR owns data, React owns the DOM.
 - Polling budgets: queue 15s (`NEXT_PUBLIC_POLL_INTERVAL_MS`), markers 3s
   delta only, analytics 30s.
 - `dedupingInterval` set per key so tab focus never doubles requests.
 - `revalidateOnFocus: false` on high frequency keys. Focus storms are banned.
-- `keepPreviousData: true` on paginated queues. No layout flash on page turn.
-- `stale-while-revalidate` on reference data (`/hubs/`, `/optimize/vehicles`).
+- Stable keys from data ids on every live list. Index keys are banned.
 - Leaflet and Recharts load with `ssr: false` and dynamic import.
 - Images use `next/image` with AVIF and WebP. `poweredByHeader` stays off.
 
