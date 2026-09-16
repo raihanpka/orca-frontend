@@ -17,6 +17,7 @@ export type Point = {
   label: string
   coordinates: [number, number]
   tone?: "default" | "high" | "medium" | "low"
+  id?: string
 }
 
 type RouteMapProps = {
@@ -58,13 +59,15 @@ export function RouteMap({points, routeLine, className, focusPoint}: RouteMapPro
           ) : null}
           {points.map((point, index) => (
             <Marker
-              key={`${point.label}-${index}`}
+              key={point.id ?? `${point.label}-${index}`}
               position={[point.coordinates[1], point.coordinates[0]]}
               icon={createMarkerIcon(index + 1, point.tone)}
             >
-              <Tooltip direction="top" offset={[0, -12]} opacity={1} permanent>
-                {point.label}
-              </Tooltip>
+              {index < 50 ? (
+                <Tooltip direction="top" offset={[0, -12]} opacity={1} permanent>
+                  {point.label}
+                </Tooltip>
+              ) : null}
             </Marker>
           ))}
         </MapContainer>
