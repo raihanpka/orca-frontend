@@ -5,6 +5,7 @@ import { useMemo } from "react"
 import useSWR from "swr"
 
 import { apiFetch, type ActiveShipmentsResponse } from "@/lib/api"
+import { useWaybill } from "@/store/waybill"
 
 const RouteMap = dynamic(
   () => import("@/components/maps/route-map").then((mod) => mod.RouteMap),
@@ -13,6 +14,7 @@ const RouteMap = dynamic(
 
 export function RoomMap({ hubFilter }: { hubFilter: string | null }) {
   // Fleet map caps at 50 markers, updates via setLatLng inside RouteMap.
+  const open = useWaybill((s) => s.open)
   const { data } = useSWR<ActiveShipmentsResponse>(
     "/shipments/active?limit=50",
     apiFetch,
@@ -31,8 +33,9 @@ export function RoomMap({ hubFilter }: { hubFilter: string | null }) {
       coordinates: [106.8272, -6.1754] as [number, number],
       tone: ((s.sla_risk_score ?? 0) >= 70 ? "high" : "low") as "high" | "low",
       id: s.id,
+      vehicleType: s.vehicle_type,
     }))
   }, [data, hubFilter])
 
-  return <RouteMap points={points} className="h-full min-h-[420px] w-full" />
+  return <RouteMap points={points} className="h-full min-h-[420px] w-full" onMarkerClick={open} />
 }

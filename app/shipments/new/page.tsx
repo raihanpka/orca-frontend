@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import dynamic from "next/dynamic"
 const LocationPickerMap = dynamic(() => import("@/components/maps/location-picker-map").then(mod => mod.LocationPickerMap), { ssr: false, loading: () => <div className="h-[300px] w-full bg-muted animate-pulse rounded-lg" /> })
 import { apiFetch } from "@/lib/api"
+import { useWaybill } from "@/store/waybill"
 
 function toTitleCase(str: string) {
   return str.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
@@ -33,6 +34,7 @@ const FALLBACK_HUBS = [
 
 export default function NewShipmentPage() {
   const router = useRouter()
+  const openDrawer = useWaybill((s) => s.open)
   const [loading, setLoading] = useState(false)
   const [success, setSuccess] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -100,7 +102,8 @@ export default function NewShipmentPage() {
 
       setSuccess(true)
       setTimeout(() => {
-        router.push(`/shipments/${shipmentId}`)
+        router.push("/")
+        openDrawer(shipmentId)
       }, 1200)
 
     } catch (err: unknown) {

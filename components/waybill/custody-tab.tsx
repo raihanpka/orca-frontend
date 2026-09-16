@@ -2,7 +2,17 @@
 
 import useSWR from "swr"
 
+import { Button } from "@/components/ui/button"
 import { apiFetch } from "@/lib/api"
+
+type DebtBuffer = {
+  planned_duration_min: number
+  actual_duration_min: number | null
+  delay_debt_min: number
+  remaining_buffer_min: number
+  courier_fault_min: number
+  courier_blameless: boolean
+}
 
 type CustodyLeg = {
   leg_no: number
@@ -11,8 +21,12 @@ type CustodyLeg = {
   to_node: string
   scan_status: string
   custody_gap: boolean
+  carrier?: string | null
+  vehicle_run_id?: string | null
   boarded_at?: string | null
   alighted_at?: string | null
+  estimated_position?: { lat: number; lng: number; label: string } | null
+  debt_buffer?: DebtBuffer | null
 }
 
 type CustodyResponse = {
@@ -25,8 +39,8 @@ type CustodyResponse = {
 }
 
 export function CustodyTab({ id }: { id: string }) {
-  // Custody timeline leg 1 to N with scan pairs and gap flags.
-  const { data, error, isLoading } = useSWR<CustodyResponse>(
+  // Custody timeline leg 1 to N with carrier, run, scan pair, debt buffer.
+  const { data, error, isLoading, mutate } = useSWR<CustodyResponse>(
     `/shipments/${id}/custody`,
     apiFetch,
     { revalidateOnFocus: false, dedupingInterval: 10000 }
@@ -46,7 +60,8 @@ export function CustodyTab({ id }: { id: string }) {
     return (
       <div role="status" className="text-center py-8">
         <p className="text-sm font-medium">Custody unavailable</p>
-        <p className="mt-1 text-sm text-muted-foreground">Retry by reopening this drawer.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Check the connection, then retry.</p>
+        <Button className="mt-4" size="sm" onClick={() => mutate()}>Retry</Button>
       </div>
     )
   }
@@ -63,19 +78,35 @@ export function CustodyTab({ id }: { id: string }) {
   return (
     <ol className="space-y-3">
       {data.timeline.map((leg) => (
-        <li key={leg.leg_no} className="border rounded-md p-3">
+        <li
+          key={leg.leg_no}
+          className={`border rounded-md p-3 ${leg.custody_gap ? "border-red-300 bg-red-50" : ""}`}
+        >
           <div className="flex items-center justify-between">
             <span className="text-sm font-medium">Leg {leg.leg_no} ({leg.leg_type})</span>
-            <span className="text-xs font-medium">
-              {leg.custody_gap ? "Gap" : leg.scan_status}
+            <span className={`text-xs font-medium ${leg.custody_gap ? "text-red-700" : ""}`}>
+              {leg.custody_gap ? "Gap: missing scan" : leg.scan_status}
             </span>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
             {leg.from_node} to {leg.to_node}
           </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Boarded {leg.boarded_at ?? "N/A"}, alighted {leg.alighted_at ?? "N/A"}
+          <p className="mt-1 text-xs">
+            Carrier {leg.carrier ?? data.carrier_partner_id}, run {leg.vehicle_run_id ?? "unassigned"}
           </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Boarded {leg.boarded_at ?? "no scan"}, alighted {leg.alighted_at ?? "no scan"}
+          </p>
+          {leg.debt_buffer ? (
+            <p className="mt-1 text-xs text-muted-foreground">
+              Debt {leg.debt_buffer.delay_debt_min.toFixed(1)} min, buffer {leg.debt_buffer.remaining_buffer_min.toFixed(1)} min
+            </p>
+          ) : null}
+          {leg.estimated_position ? (
+            <p className="mt-1 text-xs text-muted-foreground">
+              Estimated position: {leg.estimated_position.label}
+            </p>
+          ) : null}
         </li>
       ))}
     </ol>

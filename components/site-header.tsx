@@ -1,12 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 
 export function SiteHeader() {
   const pathname = usePathname();
-  
+
   let title = "Situation Room";
   if (pathname.includes("/network")) title = "Network Atlas";
   else if (pathname.includes("/copilot")) title = "Ops Copilot";
@@ -21,6 +23,11 @@ export function SiteHeader() {
           className="mx-2 h-4 data-vertical:self-auto"
         />
         <h1 className="text-base font-medium">{title}</h1>
+        <div className="ml-auto">
+          <Button size="sm" render={<Link href="/shipments/new" />}>
+            New shipment
+          </Button>
+        </div>
       </div>
     </header>
   )

@@ -18,7 +18,7 @@ export default function SituationRoomPage() {
         <p className="text-sm text-muted-foreground">Critical orders, live map, hub filter.</p>
       </div>
 
-      <AlertStrip onDismissed={setDismissedAlertId} key={dismissedAlertId ?? "strip"} />
+      <AlertStrip dismissedId={dismissedAlertId} onDismissed={setDismissedAlertId} />
 
       <HubStrip hubFilter={hubFilter} onSelect={setHubFilter} />
 

@@ -1,6 +1,7 @@
 "use client"
 
 import L from "leaflet"
+import { Bike, Car, Truck } from "lucide-react"
 import { useEffect } from "react"
 import {
   MapContainer,
@@ -10,6 +11,7 @@ import {
   Tooltip,
   useMap,
 } from "react-leaflet"
+import { renderToStaticMarkup } from "react-dom/server"
 
 import { cn } from "@/lib/utils"
 
@@ -18,6 +20,7 @@ export type Point = {
   coordinates: [number, number]
   tone?: "default" | "high" | "medium" | "low"
   id?: string
+  vehicleType?: string
 }
 
 type RouteMapProps = {
@@ -25,6 +28,7 @@ type RouteMapProps = {
   points: Point[]
   routeLine?: [number, number][]
   className?: string
+  onMarkerClick?: (id: string) => void
 }
 
 function markerClassName(tone?: Point["tone"]) {
@@ -34,7 +38,7 @@ function markerClassName(tone?: Point["tone"]) {
   return {background: "#171717", border: "#e5e5e5", color: "#fff"}
 }
 
-export function RouteMap({points, routeLine, className, focusPoint}: RouteMapProps & {focusPoint?: [number, number] | null}) {
+export function RouteMap({points, routeLine, className, focusPoint, onMarkerClick}: RouteMapProps & {focusPoint?: [number, number] | null}) {
   const center = points[0]?.coordinates ?? ([106.8272, -6.1754] as [number, number])
   const extractedLine = points.map((point) => [point.coordinates[1], point.coordinates[0]] as [number, number])
   const finalLine = routeLine ? routeLine.map(coord => [coord[1], coord[0]] as [number, number]) : null
@@ -61,7 +65,8 @@ export function RouteMap({points, routeLine, className, focusPoint}: RouteMapPro
             <Marker
               key={point.id ?? `${point.label}-${index}`}
               position={[point.coordinates[1], point.coordinates[0]]}
-              icon={createMarkerIcon(index + 1, point.tone)}
+              icon={createMarkerIcon(point.vehicleType, point.tone)}
+              eventHandlers={point.id && onMarkerClick ? { click: () => onMarkerClick(point.id as string) } : undefined}
             >
               {index < 50 ? (
                 <Tooltip direction="top" offset={[0, -12]} opacity={1} permanent>
@@ -89,14 +94,23 @@ function FitRouteBounds({coordinates, focusPoint}: {coordinates: [number, number
   return null
 }
 
-function createMarkerIcon(index: number, tone?: Point["tone"]) {
+function vehicleGlyph(vehicleType?: string) {
+  // Bike for scooter, Car for van, Truck for trucks, per design spec.
+  if (vehicleType === "scooter_electric") return <Bike size={13} strokeWidth={2.5} aria-hidden />
+  if (vehicleType === "van_diesel") return <Car size={13} strokeWidth={2.5} aria-hidden />
+  if (vehicleType) return <Truck size={13} strokeWidth={2.5} aria-hidden />
+  return <span style={{ fontSize: 12, fontWeight: 700 }}>V</span>
+}
+
+function createMarkerIcon(vehicleType: string | undefined, tone?: Point["tone"]) {
   const styles = markerClassName(tone)
+  const glyph = renderToStaticMarkup(vehicleGlyph(vehicleType))
   return L.divIcon({
     className: "",
     html: [
       "<div",
-      ` style="display:grid;place-items:center;width:24px;height:24px;border-radius:9999px;border:2px solid ${styles.border};background:${styles.background};color:${styles.color};font-size:12px;font-weight:700;box-shadow:0 4px 12px rgba(0,0,0,.18)"`,
-      `>${index}</div>`,
+      ` style="display:grid;place-items:center;width:24px;height:24px;border-radius:9999px;border:2px solid ${styles.border};background:${styles.background};color:${styles.color};box-shadow:0 4px 12px rgba(0,0,0,.18)"`,
+      `>${glyph}</div>`,
     ].join(""),
     iconAnchor: [12, 12],
     iconSize: [24, 24],

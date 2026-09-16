@@ -41,6 +41,7 @@ export function RiskTab({ id }: { id: string }) {
   }
 
   const maxAbs = Math.max(...data.shap_contributions.map((c) => Math.abs(c.contribution)), 1e-9)
+  const ranked = [...data.shap_contributions].sort((a, b) => Math.abs(b.contribution) - Math.abs(a.contribution))
 
   return (
     <div className="space-y-3">
@@ -48,7 +49,7 @@ export function RiskTab({ id }: { id: string }) {
         Delay {(data.delay_probability * 100).toFixed(1)} percent, risk {data.sla_risk_score.toFixed(1)}, model {data.model_version}.
       </p>
       <ol className="space-y-2">
-        {data.shap_contributions.map((c) => (
+        {ranked.map((c) => (
           <li key={c.feature}>
             <div className="flex items-center justify-between text-sm">
               <span className="font-medium">{c.feature}</span>

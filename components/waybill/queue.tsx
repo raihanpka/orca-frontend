@@ -7,7 +7,7 @@ import { TriangleAlertIcon, SearchIcon } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { apiFetch, type ActiveShipmentsResponse, type Shipment } from "@/lib/api"
-import { formatNumber } from "@/lib/utils"
+import { formatDateTime, formatNumber } from "@/lib/utils"
 import { useWaybill } from "@/store/waybill"
 
 const pollInterval = Number(process.env.NEXT_PUBLIC_POLL_INTERVAL_MS ?? 15000)
@@ -29,24 +29,21 @@ function RiskBadge({ score }: { score: number | null | undefined }) {
 const ShipmentRow = memo(function ShipmentRow({ shipment }: { shipment: Shipment }) {
   // One row reconciles per poll tick, stable key from shipment.id.
   const open = useWaybill((s) => s.open)
-  const high = (shipment.sla_risk_score ?? 0) >= 70
   return (
     <TableRow>
       <TableCell className="font-mono text-xs">{shipment.external_id ?? shipment.id.slice(0, 8)}</TableCell>
-      <TableCell className="text-xs">{shipment.origin_hub_id}</TableCell>
+      <TableCell className="text-xs">{shipment.vehicle_type.replace(/_/g, " ")} via {shipment.origin_hub_id}</TableCell>
       <TableCell>
         <button
           type="button"
           className="text-left text-sm font-medium underline-offset-4 hover:underline"
           onClick={() => open(shipment.id)}
         >
-          {shipment.destination_zone}
+          {formatDateTime(shipment.dispatched_at)} to {formatDateTime(shipment.sla_deadline)}
         </button>
       </TableCell>
       <TableCell><RiskBadge score={shipment.sla_risk_score} /></TableCell>
-      <TableCell className="font-mono tabular-nums text-xs">
-        {shipment.sla_risk_score !== null && shipment.sla_risk_score !== undefined && high ? "Gap check" : "Linked"}
-      </TableCell>
+      <TableCell className="font-mono tabular-nums text-xs">{shipment.status}</TableCell>
     </TableRow>
   )
 })
@@ -126,10 +123,10 @@ export function RiskQueue({ hubFilter }: { hubFilter: string | null }) {
         <TableHeader>
           <TableRow>
             <TableHead>AWB</TableHead>
-            <TableHead>Origin</TableHead>
-            <TableHead>Destination</TableHead>
+            <TableHead>Carrier plus leg</TableHead>
+            <TableHead>Dispatched to deadline</TableHead>
             <TableHead>Risk</TableHead>
-            <TableHead>Custody</TableHead>
+            <TableHead>Status</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

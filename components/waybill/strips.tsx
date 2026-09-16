@@ -6,7 +6,7 @@ import { TriangleAlertIcon, XIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { apiFetch, type HubMetric, type RecentAlert } from "@/lib/api"
 
-export function AlertStrip({ onDismissed }: { onDismissed: (id: string) => void }) {
+export function AlertStrip({ dismissedId, onDismissed }: { dismissedId: string | null; onDismissed: (id: string) => void }) {
   // One row alert strip, red only at risk 70 plus, dismissible.
   const { data } = useSWR<{ alerts: RecentAlert[] }>(
     "/alerts/recent",
@@ -14,12 +14,13 @@ export function AlertStrip({ onDismissed }: { onDismissed: (id: string) => void 
     { refreshInterval: 15000, revalidateOnFocus: false, dedupingInterval: 10000, fallbackData: { alerts: [] } }
   )
 
-  const latest = data?.alerts?.[0]
+  const latest = (data?.alerts ?? []).find((a) => a.id !== dismissedId) ?? null
   if (!latest) return null
+  const critical = latest.sla_risk_score >= 70
 
   return (
-    <div role="alert" className="flex items-center justify-between border rounded-md p-3">
-      <span className="inline-flex items-center gap-2 text-sm font-medium">
+    <div role="alert" className={`flex items-center justify-between border rounded-md p-3 ${critical ? "border-red-300 bg-red-50" : ""}`}>
+      <span className={`inline-flex items-center gap-2 text-sm font-medium ${critical ? "text-red-700" : ""}`}>
         <TriangleAlertIcon className="h-4 w-4" aria-hidden />
         {latest.external_id ?? latest.shipment_id.slice(0, 8)} risk {latest.sla_risk_score.toFixed(0)}
       </span>

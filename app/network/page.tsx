@@ -10,7 +10,6 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } f
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { apiFetch, type CarbonAnalytics, type HubMetric } from "@/lib/api"
 import { formatNumber } from "@/lib/utils"
-import { useWaybill } from "@/store/waybill"
 
 const chartConfig = {
   co2_kg: { label: "CO2 kg", color: "hsl(var(--chart-2))" },
@@ -32,13 +31,11 @@ export default function NetworkPage() {
 }
 
 function CarrierRanking() {
-  const { data } = useSWR<{ partners: Array<{ partner_id: string; name: string; trust_score: number; on_time_rate: number }> }>(
+  const { data } = useSWR<{ partners: Array<{ partner_id: string; name: string; kind: string; rank: number; trend: string; services: Array<{ service_code: string; tier: string; on_time_rate: number; trust_score: number }> }> }>(
     "/analytics/carriers",
     apiFetch,
     { refreshInterval: 30000, revalidateOnFocus: false, dedupingInterval: 20000 }
   )
-  const open = useWaybill((s) => s.open)
-  void open
   const partners = data?.partners ?? []
   if (partners.length === 0) return null
   return (
@@ -50,17 +47,23 @@ function CarrierRanking() {
             <TableRow>
               <TableHead className="pl-6">Partner</TableHead>
               <TableHead className="text-right">Trust</TableHead>
-              <TableHead className="text-right pr-6">On time</TableHead>
+              <TableHead className="text-right">On time</TableHead>
+              <TableHead className="pr-6">Trend</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {partners.map((p) => (
-              <TableRow key={p.partner_id}>
-                <TableCell className="pl-6 font-medium">{p.name}</TableCell>
-                <TableCell className="text-right font-mono tabular-nums">{formatNumber(p.trust_score, 2)}</TableCell>
-                <TableCell className="text-right font-mono tabular-nums pr-6">{formatNumber(p.on_time_rate, 2)}</TableCell>
-              </TableRow>
-            ))}
+            {partners.map((p) => {
+              const trust = Math.min(...p.services.map((s) => s.trust_score))
+              const onTime = Math.min(...p.services.map((s) => s.on_time_rate))
+              return (
+                <TableRow key={p.partner_id}>
+                  <TableCell className="pl-6 font-medium">{p.name} ({p.services.map((s) => s.service_code).join(", ")})</TableCell>
+                  <TableCell className="text-right font-mono tabular-nums">{formatNumber(trust, 2)}</TableCell>
+                  <TableCell className="text-right font-mono tabular-nums">{formatNumber(onTime, 2)}</TableCell>
+                  <TableCell className="pr-6 text-sm">{p.trend}</TableCell>
+                </TableRow>
+              )
+            })}
           </TableBody>
         </Table>
       </CardContent>
@@ -117,6 +120,26 @@ function CarbonBlock() {
     { refreshInterval: 30000, revalidateOnFocus: false, dedupingInterval: 20000 }
   )
   const byDay = useMemo(() => data?.by_day ?? [], [data])
+  const byVehicle = useMemo(() => data?.by_vehicle_type ?? [], [data])
+
+  function exportCsv() {
+    const rows = [
+      ["date", "co2_kg", "shipment_count"],
+      ...byDay.map((item) => [item.date, item.co2_kg.toString(), item.shipment_count.toString()]),
+      [],
+      ["vehicle_type", "co2_kg", "shipment_count"],
+      ...byVehicle.map((item) => [item.vehicle_type, item.co2_kg.toString(), item.shipment_count.toString()]),
+    ]
+    const csv = rows.map((row) => row.join(",")).join("\n")
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement("a")
+    link.href = url
+    link.download = `orca-carbon-${new Date().toISOString().slice(0, 10)}.csv`
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
   if (byDay.length === 0) return null
   const maxVal = Math.max(...byDay.map((d) => d.co2_kg), 1)
   return (
@@ -140,9 +163,14 @@ function CarbonBlock() {
         <p className="mt-2 text-sm text-muted-foreground">
           Total {formatNumber(data?.total_co2_kg ?? 0, 1)} kg (GLEC {data?.glec_version ?? "3.0"}).
         </p>
-        <Button variant="outline" size="sm" className="mt-2" onClick={() => setDays(days === 3 ? 7 : 3)}>
-          {days === 3 ? "Show 7 days" : "Show 3 days"}
-        </Button>
+        <div className="mt-2 flex gap-2">
+          <Button variant="outline" size="sm" onClick={() => setDays(days === 3 ? 7 : 3)}>
+            {days === 3 ? "Show 7 days" : "Show 3 days"}
+          </Button>
+          <Button variant="outline" size="sm" onClick={exportCsv}>
+            Export CSV
+          </Button>
+        </div>
       </CardContent>
     </Card>
   )
