@@ -18,16 +18,10 @@ import {
 } from "@/components/ui/sidebar"
 import {
   LayoutDashboardIcon,
-  BellIcon,
-  ChartBarIcon,
   MapIcon,
-  WaypointsIcon,
-  LeafIcon,
-  Settings2Icon,
+  CommandIcon,
   CircleHelpIcon,
   SearchIcon,
-  CommandIcon,
-  PlusCircleIcon,
 } from "lucide-react"
 
 const data = {
@@ -38,29 +32,19 @@ const data = {
   },
   navMain: [
     {
-      title: "Analytics (Home)",
+      title: "Situation Room",
       url: "/",
-      icon: <ChartBarIcon />,
-    },
-    {
-      title: "Operations",
-      url: "/operations",
       icon: <LayoutDashboardIcon />,
     },
     {
-      title: "Add Shipment",
-      url: "/shipments/new",
-      icon: <PlusCircleIcon />,
+      title: "Network Atlas",
+      url: "/network",
+      icon: <MapIcon />,
     },
     {
-      title: "Route Optimizer",
-      url: "/optimize",
-      icon: <WaypointsIcon />,
-    },
-    {
-      title: "Alerts",
-      url: "/alerts",
-      icon: <BellIcon />,
+      title: "Ops Copilot",
+      url: "/copilot",
+      icon: <CommandIcon />,
     },
   ],
   navSecondary: [

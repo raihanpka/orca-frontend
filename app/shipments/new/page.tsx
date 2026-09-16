@@ -13,7 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import dynamic from "next/dynamic"
 const LocationPickerMap = dynamic(() => import("@/components/maps/location-picker-map").then(mod => mod.LocationPickerMap), { ssr: false, loading: () => <div className="h-[300px] w-full bg-muted animate-pulse rounded-lg" /> })
-import { API_BASE, API_TOKEN, apiFetch } from "@/lib/api"
+import { apiFetch } from "@/lib/api"
 
 function toTitleCase(str: string) {
   return str.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
@@ -88,22 +88,12 @@ export default function NewShipmentPage() {
         sla_deadline: new Date(formData.sla_deadline).toISOString()
       }
 
-      const res = await fetch(`${API_BASE}/shipments/`, {
+      const body = await apiFetch<{ shipment_id: string }>("/shipments/", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${API_TOKEN}`,
-          "X-API-Token": API_TOKEN,
-        },
         body: JSON.stringify(payload)
       })
 
-      const body = await res.json()
-      if (!res.ok) {
-        throw new Error(body?.error ?? body?.detail ?? "Failed to create shipment")
-      }
-
-      const shipmentId = body?.data?.shipment_id ?? body?.shipment_id
+      const shipmentId = body?.shipment_id
       if (!shipmentId) {
         throw new Error("Shipment created but no ID returned")
       }
@@ -113,8 +103,8 @@ export default function NewShipmentPage() {
         router.push(`/shipments/${shipmentId}`)
       }, 1200)
 
-    } catch (err: any) {
-      setError(err.message)
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Submit failed")
     } finally {
       setLoading(false)
     }

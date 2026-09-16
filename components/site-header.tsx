@@ -7,11 +7,10 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 export function SiteHeader() {
   const pathname = usePathname();
   
-  let title = "Analytics Dashboard";
-  if (pathname.includes("/optimize")) title = "Route Optimizer";
-  else if (pathname.includes("/operations")) title = "Operations Hub";
+  let title = "Situation Room";
+  if (pathname.includes("/network")) title = "Network Atlas";
+  else if (pathname.includes("/copilot")) title = "Ops Copilot";
   else if (pathname.includes("/shipments/new")) title = "Add Shipment";
-  else if (pathname.includes("/alerts")) title = "Alerts History";
 
   return (
     <header className="flex h-(--header-height) shrink-0 items-center gap-2 border-b transition-none group-has-data-[collapsible=icon]/sidebar-wrapper:h-(--header-height)">
