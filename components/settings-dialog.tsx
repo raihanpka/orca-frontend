@@ -1,9 +1,10 @@
 "use client"
 
-import { API_BASE, API_TOKEN } from "@/lib/api"
-import { Badge } from "@/components/ui/badge"
+import { useState } from "react"
+import useSWR, { mutate } from "swr"
+
+import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import {
   Dialog,
   DialogContent,
@@ -12,75 +13,145 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { apiFetch } from "@/lib/api"
 import React from "react"
 
+type SystemConfig = {
+  routing_engine: string
+  traffic_multiplier: number
+  sla_risk_amplifier: number
+  alert_risk_threshold: number
+  demo_mode: boolean
+  nsga2_population_size: number
+  nsga2_generations: number
+  osrm_url: string
+  engine_health?: { engine: string; url: string; healthy: boolean }
+}
+
 export function SettingsDialog({ children }: { children: React.ReactElement }) {
-  const pollInterval = process.env.NEXT_PUBLIC_POLL_INTERVAL_MS ?? "15000"
-  const hasToken = Boolean(API_TOKEN && API_TOKEN !== "orca-public-dev-token")
+  // Runtime control tower: engine, traffic, risk amplifier, threshold.
+  const { data, error, isLoading } = useSWR<SystemConfig>(
+    "/system/config",
+    apiFetch,
+    { revalidateOnFocus: false, dedupingInterval: 15000 }
+  )
+  const [traffic, setTraffic] = useState("1.25")
+  const [engine, setEngine] = useState("osrm")
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
+
+  async function save() {
+    setSaving(true)
+    setSaveError(null)
+    try {
+      await apiFetch("/system/config", {
+        method: "PATCH",
+        body: JSON.stringify({
+          routing_engine: engine,
+          traffic_multiplier: Number(traffic),
+        }),
+      })
+      await mutate("/system/config")
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : "Save failed")
+    } finally {
+      setSaving(false)
+    }
+  }
 
   return (
     <Dialog>
       <DialogTrigger render={children as React.ReactElement} />
       <DialogContent className="max-w-3xl">
         <DialogHeader>
-          <DialogTitle>Environment Settings</DialogTitle>
+          <DialogTitle>Runtime Settings</DialogTitle>
           <DialogDescription>
-            Runtime configuration visibility for the MVP dashboard. Secret values are never displayed.
+            Live control tower. Changes apply without restart via Redis overrides.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid gap-4 md:grid-cols-2">
-          <StatusCard label="API Token" status={hasToken ? "Configured" : "Not Configured"} tone={hasToken ? "default" : "outline"} />
-          <StatusCard label="Polling" status={`${Number(pollInterval) / 1000}s`} tone="outline" />
-        </div>
+        {isLoading ? (
+          <div className="space-y-2" aria-busy="true" aria-label="Loading config">
+            {[0, 1].map((i) => (
+              <div key={i} className="h-16 bg-muted animate-pulse rounded" />
+            ))}
+          </div>
+        ) : error || !data ? (
+          <div role="status" className="text-center py-8">
+            <p className="text-sm font-medium">Config unavailable</p>
+            <p className="mt-1 text-sm text-muted-foreground">Check the API token, then retry.</p>
+            <Button className="mt-4" size="sm" onClick={() => mutate("/system/config")}>Retry</Button>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="grid gap-4 md:grid-cols-3">
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardDescription>Routing engine</CardDescription>
+                  <CardTitle className="text-xl capitalize">{data.routing_engine}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-xs text-muted-foreground">
+                    Engine {data.engine_health?.healthy ? "healthy" : "unreachable"} at {data.osrm_url}
+                  </p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardDescription>Traffic multiplier</CardDescription>
+                  <CardTitle className="text-xl font-mono tabular-nums">{data.traffic_multiplier.toFixed(2)}x</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-xs text-muted-foreground">Multiplies base ETA on every leg.</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardDescription>Alert threshold</CardDescription>
+                  <CardTitle className="text-xl font-mono tabular-nums">{data.alert_risk_threshold.toFixed(0)}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-xs text-muted-foreground">Risk at or above this value pages dispatch.</p>
+                </CardContent>
+              </Card>
+            </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Environment Contract</CardTitle>
-            <CardDescription>Values consumed by the frontend runtime.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Variable</TableHead>
-                  <TableHead>Value</TableHead>
-                  <TableHead>Purpose</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                <ConfigRow name="NEXT_PUBLIC_API_BASE" value={API_BASE} purpose="FastAPI public REST endpoint" />
-                <ConfigRow name="NEXT_PUBLIC_API_TOKEN" value={hasToken ? "Configured" : "Not Configured"} purpose="Public API auth header" />
-                <ConfigRow name="NEXT_PUBLIC_POLL_INTERVAL_MS" value={pollInterval} purpose="SWR polling interval" />
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="runtime-engine">Engine (osrm or stadia)</Label>
+                <Input
+                  id="runtime-engine"
+                  defaultValue={data.routing_engine}
+                  onChange={(e) => setEngine(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="runtime-traffic">Traffic multiplier (1.0 to 2.5)</Label>
+                <Input
+                  id="runtime-traffic"
+                  inputMode="decimal"
+                  defaultValue={data.traffic_multiplier.toString()}
+                  onChange={(e) => setTraffic(e.target.value)}
+                />
+              </div>
+            </div>
+
+            {saveError ? (
+              <p role="alert" className="text-sm text-red-700">{saveError}</p>
+            ) : null}
+            <div className="flex gap-2">
+              <Button size="sm" disabled={saving} onClick={save}>
+                {saving ? "Saving" : "Save runtime config"}
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => mutate("/system/config")}>
+                Refresh
+              </Button>
+            </div>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
-  )
-}
-
-function StatusCard({label, status, tone}: {label: string; status: string; tone: "default" | "outline"}) {
-  return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardDescription>{label}</CardDescription>
-        <CardTitle className="text-xl capitalize">{status}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <Badge variant={tone}>{status}</Badge>
-      </CardContent>
-    </Card>
-  )
-}
-
-function ConfigRow({name, value, purpose}: {name: string; value: string; purpose: string}) {
-  return (
-    <TableRow>
-      <TableCell className="font-medium">{name}</TableCell>
-      <TableCell className="font-mono text-xs">{value}</TableCell>
-      <TableCell className="text-muted-foreground">{purpose}</TableCell>
-    </TableRow>
   )
 }

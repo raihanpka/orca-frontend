@@ -4,9 +4,7 @@ import * as React from "react"
 import Link from "next/link"
 
 import { NavMain } from "@/components/nav-main"
-import { NavSecondary } from "@/components/nav-secondary"
 import { NavUser } from "@/components/nav-user"
-import { SettingsDialog } from "@/components/settings-dialog"
 import {
   Sidebar,
   SidebarContent,
@@ -20,8 +18,6 @@ import {
   LayoutDashboardIcon,
   MapIcon,
   CommandIcon,
-  CircleHelpIcon,
-  SearchIcon,
 } from "lucide-react"
 
 const data = {
@@ -47,18 +43,6 @@ const data = {
       icon: <CommandIcon />,
     },
   ],
-  navSecondary: [
-    {
-      title: "Get Help",
-      url: "#",
-      icon: <CircleHelpIcon />,
-    },
-    {
-      title: "Search",
-      url: "#",
-      icon: <SearchIcon />,
-    },
-  ],
 }
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
@@ -72,7 +56,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                 className="data-[slot=sidebar-menu-button]:p-2! h-14"
                 render={<div />}
               >
-                <img src="/orca-brand.svg" alt="Orca Logo" className="h-12 w-auto" />
+                <span className="text-lg font-bold tracking-tight">ORCA</span>
               </SidebarMenuButton>
             </Link>
           </SidebarMenuItem>

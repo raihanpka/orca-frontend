@@ -3,6 +3,7 @@
 import { useState } from "react"
 
 import { AlertStrip, HubStrip } from "@/components/waybill/strips"
+import { MetricStrip, PendingDecisions } from "@/components/waybill/metrics"
 import { RiskQueue } from "@/components/waybill/queue"
 import { RoomMap } from "@/components/waybill/room-map"
 
@@ -19,6 +20,10 @@ export default function SituationRoomPage() {
       </div>
 
       <AlertStrip dismissedId={dismissedAlertId} onDismissed={setDismissedAlertId} />
+
+      <MetricStrip />
+
+      <PendingDecisions />
 
       <HubStrip hubFilter={hubFilter} onSelect={setHubFilter} />
 

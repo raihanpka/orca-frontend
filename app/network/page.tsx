@@ -31,13 +31,59 @@ export default function NetworkPage() {
 }
 
 function CarrierRanking() {
-  const { data } = useSWR<{ partners: Array<{ partner_id: string; name: string; kind: string; rank: number; trend: string; services: Array<{ service_code: string; tier: string; on_time_rate: number; trust_score: number }> }> }>(
+  const { data, error, isLoading } = useSWR<{ partners: Array<{ partner_id: string; name: string; kind: string; rank: number; trend: string; services: Array<{ service_code: string; tier: string; on_time_rate: number; trust_score: number }> }> }>(
     "/analytics/carriers",
     apiFetch,
     { refreshInterval: 30000, revalidateOnFocus: false, dedupingInterval: 20000 }
   )
-  const partners = data?.partners ?? []
-  if (partners.length === 0) return null
+  const partners = useMemo(() => {
+    const rows = data?.partners ?? []
+    return [...rows].sort((a, b) => {
+      const ta = Math.min(...a.services.map((s) => s.trust_score))
+      const tb = Math.min(...b.services.map((s) => s.trust_score))
+      return ta - tb
+    })
+  }, [data])
+  if (isLoading) {
+    return (
+      <Card>
+        <CardHeader><CardTitle className="text-lg">Carrier Ranking</CardTitle></CardHeader>
+        <CardContent>
+          <div className="space-y-2" aria-busy="true" aria-label="Loading carriers">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="h-10 bg-muted animate-pulse rounded" />
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+    )
+  }
+  if (error) {
+    return (
+      <Card>
+        <CardHeader><CardTitle className="text-lg">Carrier Ranking</CardTitle></CardHeader>
+        <CardContent>
+          <div role="status" className="text-center py-8">
+            <p className="text-sm font-medium">Carrier ranking unavailable</p>
+            <p className="mt-1 text-sm text-muted-foreground">Check the API token, then retry.</p>
+          </div>
+        </CardContent>
+      </Card>
+    )
+  }
+  if (partners.length === 0) {
+    return (
+      <Card>
+        <CardHeader><CardTitle className="text-lg">Carrier Ranking</CardTitle></CardHeader>
+        <CardContent>
+          <div role="status" className="text-center py-8">
+            <p className="text-sm font-medium">No carrier data yet</p>
+            <p className="mt-1 text-sm text-muted-foreground">Rankings appear after the first rollup.</p>
+          </div>
+        </CardContent>
+      </Card>
+    )
+  }
   return (
     <Card>
       <CardHeader><CardTitle className="text-lg">Carrier Ranking</CardTitle></CardHeader>
@@ -72,13 +118,42 @@ function CarrierRanking() {
 }
 
 function HubTable() {
-  const { data } = useSWR<{ hubs: HubMetric[] }>(
+  const { data, error, isLoading } = useSWR<{ hubs: HubMetric[] }>(
     "/analytics/hubs",
     apiFetch,
     { refreshInterval: 15000, revalidateOnFocus: false, dedupingInterval: 10000 }
   )
-  const hubs = data?.hubs ?? []
-  if (hubs.length === 0) return null
+  const hubs = useMemo(() => {
+    const rows = data?.hubs ?? []
+    return [...rows].sort((a, b) => b.avg_dwell_time_min - a.avg_dwell_time_min)
+  }, [data])
+  if (isLoading) {
+    return (
+      <Card>
+        <CardHeader><CardTitle className="text-lg">Hub Congestion</CardTitle></CardHeader>
+        <CardContent>
+          <div className="space-y-2" aria-busy="true" aria-label="Loading hubs">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="h-10 bg-muted animate-pulse rounded" />
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+    )
+  }
+  if (error || hubs.length === 0) {
+    return (
+      <Card>
+        <CardHeader><CardTitle className="text-lg">Hub Congestion</CardTitle></CardHeader>
+        <CardContent>
+          <div role="status" className="text-center py-8">
+            <p className="text-sm font-medium">{error ? "Hub metrics unavailable" : "No hub data yet"}</p>
+            <p className="mt-1 text-sm text-muted-foreground">Check the API token, then retry.</p>
+          </div>
+        </CardContent>
+      </Card>
+    )
+  }
   return (
     <Card>
       <CardHeader><CardTitle className="text-lg">Hub Congestion</CardTitle></CardHeader>
@@ -114,7 +189,7 @@ function CarbonBlock() {
   const dateFrom = useMemo(() => {
     return new Date(nowMs - days * 24 * 60 * 60 * 1000).toISOString().split("T")[0]
   }, [nowMs, days])
-  const { data } = useSWR<CarbonAnalytics>(
+  const { data, error, isLoading } = useSWR<CarbonAnalytics>(
     `/analytics/carbon?date_from=${dateFrom}`,
     apiFetch,
     { refreshInterval: 30000, revalidateOnFocus: false, dedupingInterval: 20000 }
@@ -140,7 +215,29 @@ function CarbonBlock() {
     URL.revokeObjectURL(url)
   }
 
-  if (byDay.length === 0) return null
+  if (isLoading) {
+    return (
+      <Card>
+        <CardHeader><CardTitle className="text-lg">Daily CO2 Trend</CardTitle></CardHeader>
+        <CardContent>
+          <div className="h-[220px] w-full bg-muted animate-pulse rounded" aria-busy="true" aria-label="Loading carbon" />
+        </CardContent>
+      </Card>
+    )
+  }
+  if (error || byDay.length === 0) {
+    return (
+      <Card>
+        <CardHeader><CardTitle className="text-lg">Daily CO2 Trend</CardTitle></CardHeader>
+        <CardContent>
+          <div role="status" className="text-center py-8">
+            <p className="text-sm font-medium">{error ? "Carbon analytics unavailable" : "No carbon data yet"}</p>
+            <p className="mt-1 text-sm text-muted-foreground">Check the API token, then retry.</p>
+          </div>
+        </CardContent>
+      </Card>
+    )
+  }
   const maxVal = Math.max(...byDay.map((d) => d.co2_kg), 1)
   return (
     <Card>

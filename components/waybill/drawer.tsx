@@ -1,7 +1,9 @@
 "use client"
 
 import { useState } from "react"
-import useSWR from "swr"
+import useSWR, { mutate } from "swr"
+
+import { Button } from "@/components/ui/button"
 
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -37,11 +39,39 @@ function DrawerBody({ id, tab, onTab }: { id: string; tab: string; onTab: (t: st
     apiFetch,
     { revalidateOnFocus: false, dedupingInterval: 10000 }
   )
+  const { data: ack } = useSWR<{ alerts: Array<{ id: string; shipment_id: string; status: string }> }>(
+    "/alerts/recent",
+    apiFetch,
+    { revalidateOnFocus: false, dedupingInterval: 10000, fallbackData: { alerts: [] } }
+  )
+  const [acking, setAcking] = useState(false)
+
+  async function acknowledge() {
+    const alert = (ack?.alerts ?? []).find((a) => a.shipment_id === id && a.status === "open")
+    if (!alert || acking) return
+    setAcking(true)
+    try {
+      await apiFetch(`/alerts/${alert.id}/acknowledge`, {
+        method: "POST",
+        body: JSON.stringify({ acknowledged_by: "dispatcher" }),
+      })
+      await mutate("/alerts/recent")
+    } finally {
+      setAcking(false)
+    }
+  }
+
+  const openAlert = (ack?.alerts ?? []).find((a) => a.shipment_id === id && a.status === "open") ?? null
 
   return (
     <div className="flex flex-1 flex-col min-h-0">
-      <div className="px-4 py-2 border-b text-sm text-muted-foreground">
-        {header?.external_id ?? id} ({header?.status ?? "loading"})
+      <div className="flex items-center justify-between gap-2 px-4 py-2 border-b text-sm text-muted-foreground">
+        <span>{header?.external_id ?? id} ({header?.status ?? "loading"})</span>
+        {openAlert ? (
+          <Button size="sm" variant="outline" disabled={acking} onClick={acknowledge}>
+            {acking ? "Saving" : "Acknowledge"}
+          </Button>
+        ) : null}
       </div>
       <Tabs value={tab} onValueChange={onTab} className="flex flex-1 flex-col min-h-0">
         <TabsList className="mx-4 mt-3 grid grid-cols-3">

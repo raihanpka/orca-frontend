@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Settings2Icon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { SettingsDialog } from "@/components/settings-dialog";
 
 export function SiteHeader() {
   const pathname = usePathname();
@@ -23,7 +25,13 @@ export function SiteHeader() {
           className="mx-2 h-4 data-vertical:self-auto"
         />
         <h1 className="text-base font-medium">{title}</h1>
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-2">
+          <SettingsDialog>
+            <Button size="sm" variant="outline" aria-label="Runtime settings">
+              <Settings2Icon className="h-4 w-4" aria-hidden />
+              Settings
+            </Button>
+          </SettingsDialog>
           <Button size="sm" render={<Link href="/shipments/new" />}>
             New shipment
           </Button>

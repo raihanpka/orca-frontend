@@ -69,8 +69,19 @@ export function RemediateTab({ id }: { id: string }) {
           ],
         }),
       })
-      void profile
       setJobId(created.job_id)
+      try {
+        await apiFetch("/agent/interrupts", {
+          method: "POST",
+          body: JSON.stringify({
+            tool: "reroute_waybill",
+            waybill_id: id,
+            args: { job_id: created.job_id, profile },
+          }),
+        })
+      } catch {
+        // Audit trail is best effort, job polling is the source of truth.
+      }
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : "Submit failed")
     } finally {
