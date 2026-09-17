@@ -30,6 +30,8 @@ export type Shipment = {
   package_weight_display?: string | null;
   route_summary?: string | null;
   courier_role?: "FIRST_MILE" | "LINEHAUL" | "LAST_MILE" | string | null;
+  customer_lat?: number | null;
+  customer_lng?: number | null;
 };
 
 export type ShipmentDetail = {
