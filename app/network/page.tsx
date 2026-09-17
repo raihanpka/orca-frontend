@@ -88,13 +88,13 @@ export default function NetworkPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">Logistics Intelligence & Network Operations</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">Hub Operations & Insights</h1>
             <Badge variant="outline" className="border-indigo-300 dark:border-indigo-800 text-indigo-700 dark:text-indigo-400 bg-indigo-50/50 dark:bg-indigo-950/30 text-xs">
-              Live Telemetry
+              Live Operations
             </Badge>
           </div>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Multi-echelon flow, hub congestion telemetry, GLEC 3.0 carbon accounting, and fleet performance.
+            Cross-dock sortation telemetry, facility dwell bottlenecks, multi-carrier allocation, and GLEC carbon analytics.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -186,9 +186,9 @@ function HubTable() {
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
           <div>
-            <CardTitle className="text-base font-bold">Multi-Hub Congestion Telemetry</CardTitle>
+            <CardTitle className="text-base font-bold">Cross-Dock Hub Operations & Dwell Telemetry</CardTitle>
             <CardDescription className="text-xs">
-              Live inbound queuing volume and cross-dock dwell duration across regional facilities.
+              Live inbound arrival volumes, sorting bottlenecks, and gate dwell durations.
             </CardDescription>
           </div>
           <Badge variant="outline" className="text-xs font-normal">
