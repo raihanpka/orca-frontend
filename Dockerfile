@@ -6,9 +6,9 @@ RUN corepack enable
 FROM base AS builder
 WORKDIR /app
 ENV CI=true
-COPY apps/orca-web/package.json apps/orca-web/pnpm-lock.yaml* ./
+COPY package.json pnpm-lock.yaml* ./
 RUN pnpm install --frozen-lockfile --ignore-scripts
-COPY apps/orca-web ./
+COPY . ./
 
 ARG NEXT_PUBLIC_API_BASE
 ARG NEXT_PUBLIC_POLL_INTERVAL_MS
