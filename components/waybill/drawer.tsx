@@ -67,11 +67,23 @@ function DrawerBody({ id, tab, onTab }: { id: string; tab: string; onTab: (t: st
     <div className="flex flex-1 flex-col min-h-0">
       <div className="flex items-center justify-between gap-2 px-4 py-2 border-b text-sm text-muted-foreground">
         <span>{header?.external_id ?? id} ({header?.status ?? "loading"})</span>
-        {openAlert ? (
-          <Button size="sm" variant="outline" disabled={acking} onClick={acknowledge}>
-            {acking ? "Saving" : "Acknowledge"}
+        <div className="flex items-center gap-1.5">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              const text = encodeURIComponent(`ORCA Alert: Operational update for waybill ${header?.external_id ?? id}. Status: ${header?.status ?? "active"}.`)
+              window.open(`https://wa.me/?text=${text}`, "_blank")
+            }}
+          >
+            Dispatch WA
           </Button>
-        ) : null}
+          {openAlert ? (
+            <Button size="sm" variant="outline" disabled={acking} onClick={acknowledge}>
+              {acking ? "Saving" : "Acknowledge"}
+            </Button>
+          ) : null}
+        </div>
       </div>
       <Tabs value={tab} onValueChange={onTab} className="flex flex-1 flex-col min-h-0">
         <TabsList className="mx-4 mt-3 grid grid-cols-3">

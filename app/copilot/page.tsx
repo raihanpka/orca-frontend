@@ -192,6 +192,9 @@ export default function CopilotPage() {
                                   open(action.waybill_id)
                                 } else if (action.tool === "reroute_waybill" && action.waybill_id) {
                                   void proposeApprove(action.waybill_id)
+                                } else if (action.tool === "notify_courier" && action.waybill_id) {
+                                  const text = encodeURIComponent(`ORCA Alert: Immediate dispatch instructions for waybill ${action.waybill_id}. Please review assigned route.`)
+                                  window.open(`https://wa.me/?text=${text}`, "_blank")
                                 } else if (action.waybill_id) {
                                   open(action.waybill_id)
                                 }
