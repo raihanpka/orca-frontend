@@ -6,11 +6,15 @@ import { AlertStrip, HubStrip } from "@/components/waybill/strips"
 import { MetricStrip, PendingDecisions } from "@/components/waybill/metrics"
 import { RiskQueue } from "@/components/waybill/queue"
 import { RoomMap } from "@/components/waybill/room-map"
+import { useLiveStream } from "@/hooks/use-live-stream"
 
 export default function SituationRoomPage() {
   // Room owns hub filter state, queue and map derive from it locally.
   const [hubFilter, setHubFilter] = useState<string | null>(null)
   const [dismissedAlertId, setDismissedAlertId] = useState<string | null>(null)
+
+  // Listen to live streaming SSE for real-time reactivity without browser refresh
+  useLiveStream()
 
   return (
     <div className="@container/main flex flex-1 flex-col gap-4 p-4 lg:p-6 min-h-screen">
