@@ -40,12 +40,15 @@ export function RoomMap({ hubFilter }: { hubFilter: string | null }) {
       const hub = hubById.get(s.origin_hub_id)
       const jitterLat = hub ? hub.lat + ((i % 7) - 3) * 0.004 : -6.1754
       const jitterLng = hub ? hub.lng + ((i % 5) - 2) * 0.004 : 106.8272
+      const batchCount = s.courier_batch_size ?? 1
+      const courierText = s.driver_name ? `${s.driver_name} (${batchCount})` : `${batchCount} pkgs`
       return {
-        label: `${i + 1} ${s.external_id ?? s.id.slice(0, 8)}`,
+        label: `${s.external_id ?? s.id.slice(0, 8)} • ${courierText}`,
         coordinates: [jitterLng, jitterLat] as [number, number],
         tone: ((s.sla_risk_score ?? 0) >= 70 ? "high" : "low") as "high" | "low",
         id: s.id,
         vehicleType: s.vehicle_type,
+        batchCount,
       }
     })
   }, [data, hubs, hubFilter])

@@ -22,6 +22,14 @@ export type Shipment = {
   load_weight_kg?: number | null;
   status: string;
   intervention_recommended?: boolean | null;
+  driver_name?: string | null;
+  driver_id?: string | null;
+  vehicle_plate?: string | null;
+  partner_name?: string | null;
+  courier_batch_size?: number | null;
+  package_weight_display?: string | null;
+  route_summary?: string | null;
+  courier_role?: "FIRST_MILE" | "LINEHAUL" | "LAST_MILE" | string | null;
 };
 
 export type ShipmentDetail = {
@@ -37,6 +45,14 @@ export type ShipmentDetail = {
   sla_deadline: string;
   dispatched_at: string;
   created_at: string;
+  driver_name?: string | null;
+  driver_id?: string | null;
+  vehicle_plate?: string | null;
+  partner_name?: string | null;
+  courier_batch_size?: number | null;
+  package_weight_display?: string | null;
+  route_summary?: string | null;
+  courier_role?: "FIRST_MILE" | "LINEHAUL" | "LAST_MILE" | string | null;
   carbon?: {
     co2_kg: number | null;
     distance_km: number | null;

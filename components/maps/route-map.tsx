@@ -21,6 +21,7 @@ export type Point = {
   tone?: "default" | "high" | "medium" | "low"
   id?: string
   vehicleType?: string
+  batchCount?: number
 }
 
 type RouteMapProps = {
@@ -65,11 +66,11 @@ export function RouteMap({points, routeLine, className, focusPoint, onMarkerClic
             <Marker
               key={point.id ?? `${point.label}-${index}`}
               position={[point.coordinates[1], point.coordinates[0]]}
-              icon={createMarkerIcon(point.vehicleType, point.tone)}
+              icon={createMarkerIcon(point.vehicleType, point.tone, point.batchCount)}
               eventHandlers={point.id && onMarkerClick ? { click: () => onMarkerClick(point.id as string) } : undefined}
             >
               {index < 50 ? (
-                <Tooltip direction="top" offset={[0, -12]} opacity={1} permanent>
+                <Tooltip direction="top" offset={[0, -14]} opacity={1} permanent>
                   {point.label}
                 </Tooltip>
               ) : null}
@@ -102,17 +103,22 @@ function vehicleGlyph(vehicleType?: string) {
   return <span style={{ fontSize: 12, fontWeight: 700 }}>V</span>
 }
 
-function createMarkerIcon(vehicleType: string | undefined, tone?: Point["tone"]) {
+function createMarkerIcon(vehicleType: string | undefined, tone?: Point["tone"], batchCount?: number) {
   const styles = markerClassName(tone)
   const glyph = renderToStaticMarkup(vehicleGlyph(vehicleType))
+  const countBadge = batchCount && batchCount > 1
+    ? `<span style="position:absolute;top:-6px;right:-7px;min-width:16px;height:16px;line-height:16px;padding:0 3px;background:#171717;color:#fff;border:1.5px solid #fff;border-radius:9999px;font-size:10px;font-weight:700;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.3)">${batchCount}</span>`
+    : ""
+
   return L.divIcon({
     className: "",
     html: [
-      "<div",
-      ` style="display:grid;place-items:center;width:24px;height:24px;border-radius:9999px;border:2px solid ${styles.border};background:${styles.background};color:${styles.color};box-shadow:0 4px 12px rgba(0,0,0,.18)"`,
-      `>${glyph}</div>`,
+      `<div style="position:relative;width:26px;height:26px">`,
+      `<div style="display:grid;place-items:center;width:26px;height:26px;border-radius:9999px;border:2px solid ${styles.border};background:${styles.background};color:${styles.color};box-shadow:0 4px 12px rgba(0,0,0,.22)">${glyph}</div>`,
+      countBadge,
+      `</div>`,
     ].join(""),
-    iconAnchor: [12, 12],
-    iconSize: [24, 24],
+    iconAnchor: [13, 13],
+    iconSize: [26, 26],
   })
 }

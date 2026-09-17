@@ -29,14 +29,43 @@ function RiskBadge({ score }: { score: number | null | undefined }) {
 const ShipmentRow = memo(function ShipmentRow({ shipment }: { shipment: Shipment }) {
   // One row reconciles per poll tick, stable key from shipment.id.
   const open = useWaybill((s) => s.open)
+  const batchCount = shipment.courier_batch_size ?? 1
+  const partnerAndDriver = [shipment.partner_name, shipment.driver_name].filter(Boolean).join(" • ")
+  const vehicleDesc = [shipment.vehicle_plate, shipment.vehicle_type.replace(/_/g, " ")].filter(Boolean).join(" / ")
+
+  const roleBadge = shipment.courier_role === "FIRST_MILE"
+    ? "Pick-Up"
+    : shipment.courier_role === "LINEHAUL"
+    ? "Linehaul"
+    : "Last-Mile"
+
   return (
     <TableRow>
-      <TableCell className="font-mono text-xs">{shipment.external_id ?? shipment.id.slice(0, 8)}</TableCell>
-      <TableCell className="text-xs">{shipment.vehicle_type.replace(/_/g, " ")} via {shipment.origin_hub_id}</TableCell>
-      <TableCell>
+      <TableCell className="space-y-0.5">
+        <div className="font-mono text-xs font-semibold">{shipment.external_id ?? shipment.id.slice(0, 8)}</div>
+        <div className="text-[11px] text-muted-foreground">{shipment.package_weight_display ?? "1.2 kg"}</div>
+      </TableCell>
+      <TableCell className="space-y-0.5">
+        <div className="flex items-center gap-1.5 text-xs font-medium">
+          <span>{partnerAndDriver || "Fleet Driver"}</span>
+          <span className="inline-flex items-center rounded border px-1 py-0 text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
+            {roleBadge}
+          </span>
+          {batchCount > 1 ? (
+            <span className="inline-flex items-center justify-center rounded-full bg-neutral-900 px-1.5 py-0.2 text-[10px] font-bold text-white dark:bg-neutral-100 dark:text-neutral-900">
+              {batchCount}
+            </span>
+          ) : null}
+        </div>
+        <div className="text-[11px] text-muted-foreground">{vehicleDesc}</div>
+      </TableCell>
+      <TableCell className="space-y-0.5">
+        <div className="text-xs font-medium">
+          {shipment.route_summary ?? `${shipment.origin_hub_id} ➔ ${shipment.destination_zone}`}
+        </div>
         <button
           type="button"
-          className="text-left text-sm font-medium underline-offset-4 hover:underline"
+          className="text-left text-[11px] text-muted-foreground underline-offset-4 hover:underline"
           onClick={() => open(shipment.id)}
         >
           {formatDateTime(shipment.dispatched_at)} to {formatDateTime(shipment.sla_deadline)}
@@ -81,7 +110,10 @@ export function RiskQueue({ hubFilter }: { hubFilter: string | null }) {
     const searched = q
       ? byHub.filter((r) =>
           (r.external_id ?? r.id).toLowerCase().includes(q) ||
-          r.destination_zone.toLowerCase().includes(q)
+          r.destination_zone.toLowerCase().includes(q) ||
+          (r.driver_name ?? "").toLowerCase().includes(q) ||
+          (r.partner_name ?? "").toLowerCase().includes(q) ||
+          (r.vehicle_plate ?? "").toLowerCase().includes(q)
         )
       : byHub
     return [...searched].sort((a, b) => (b.sla_risk_score ?? 0) - (a.sla_risk_score ?? 0))
@@ -122,9 +154,9 @@ export function RiskQueue({ hubFilter }: { hubFilter: string | null }) {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>AWB</TableHead>
-            <TableHead>Carrier plus leg</TableHead>
-            <TableHead>Dispatched to deadline</TableHead>
+            <TableHead>Package / AWB</TableHead>
+            <TableHead>Courier & Vehicle</TableHead>
+            <TableHead>Route & Schedule</TableHead>
             <TableHead>Risk</TableHead>
             <TableHead>Status</TableHead>
           </TableRow>

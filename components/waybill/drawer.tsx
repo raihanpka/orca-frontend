@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { apiFetch } from "@/lib/api"
+import { apiFetch, type ShipmentDetail } from "@/lib/api"
 import { useWaybill } from "@/store/waybill"
 import { CustodyTab } from "./custody-tab"
 import { RemediateTab } from "./remediate-tab"
@@ -34,7 +34,7 @@ export function WaybillDrawer() {
 
 function DrawerBody({ id, tab, onTab }: { id: string; tab: string; onTab: (t: string) => void }) {
   // Header loads once per drawer open, tabs load on demand.
-  const { data: header } = useSWR<{ external_id?: string | null; status: string }>(
+  const { data: header } = useSWR<ShipmentDetail>(
     `/shipments/${id}`,
     apiFetch,
     { revalidateOnFocus: false, dedupingInterval: 10000 }
@@ -62,28 +62,54 @@ function DrawerBody({ id, tab, onTab }: { id: string; tab: string; onTab: (t: st
   }
 
   const openAlert = (ack?.alerts ?? []).find((a) => a.shipment_id === id && a.status === "open") ?? null
+  const courierIdentity = [header?.partner_name, header?.driver_name, header?.vehicle_plate].filter(Boolean).join(" • ")
 
   return (
     <div className="flex flex-1 flex-col min-h-0">
-      <div className="flex items-center justify-between gap-2 px-4 py-2 border-b text-sm text-muted-foreground">
-        <span>{header?.external_id ?? id} ({header?.status ?? "loading"})</span>
-        <div className="flex items-center gap-1.5">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              const text = encodeURIComponent(`ORCA Alert: Operational update for waybill ${header?.external_id ?? id}. Status: ${header?.status ?? "active"}.`)
-              window.open(`https://wa.me/?text=${text}`, "_blank")
-            }}
-          >
-            Dispatch WA
-          </Button>
-          {openAlert ? (
-            <Button size="sm" variant="outline" disabled={acking} onClick={acknowledge}>
-              {acking ? "Saving" : "Acknowledge"}
+      <div className="flex flex-col gap-2 p-4 border-b">
+        <div className="flex items-center justify-between gap-2">
+          <div className="space-y-0.5">
+            <div className="font-mono text-sm font-semibold">{header?.external_id ?? id}</div>
+            <div className="text-xs text-muted-foreground">
+              {header?.package_weight_display ?? "1.2 kg"} • Status: <span className="font-mono text-foreground">{header?.status ?? "active"}</span>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                const text = encodeURIComponent(`ORCA Alert: Operational update for waybill ${header?.external_id ?? id}. Status: ${header?.status ?? "active"}.`)
+                window.open(`https://wa.me/?text=${text}`, "_blank")
+              }}
+            >
+              Dispatch WA
             </Button>
-          ) : null}
+            {openAlert ? (
+              <Button size="sm" variant="outline" disabled={acking} onClick={acknowledge}>
+                {acking ? "Saving" : "Acknowledge"}
+              </Button>
+            ) : null}
+          </div>
         </div>
+
+        {courierIdentity || header?.route_summary ? (
+          <div className="grid grid-cols-2 gap-2 pt-2 border-t text-xs">
+            <div>
+              <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Courier & Vehicle</span>
+              <span className="font-medium text-foreground">{courierIdentity || "Assigned Driver"}</span>
+              {header?.courier_batch_size ? (
+                <span className="ml-1.5 inline-flex items-center rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium">
+                  {header.courier_batch_size} pkgs on vehicle
+                </span>
+              ) : null}
+            </div>
+            <div>
+              <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Assigned Route</span>
+              <span className="font-medium text-foreground">{header?.route_summary ?? `${header?.origin_hub_id} ➔ ${header?.destination_zone}`}</span>
+            </div>
+          </div>
+        ) : null}
       </div>
       <Tabs value={tab} onValueChange={onTab} className="flex flex-1 flex-col min-h-0">
         <TabsList className="mx-4 mt-3 grid grid-cols-3">
