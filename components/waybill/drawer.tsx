@@ -97,12 +97,19 @@ function DrawerBody({ id, tab, onTab }: { id: string; tab: string; onTab: (t: st
           <div className="grid grid-cols-2 gap-2 pt-2 border-t text-xs">
             <div>
               <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Courier & Vehicle</span>
-              <span className="font-medium text-foreground">{courierIdentity || "Assigned Driver"}</span>
-              {header?.courier_batch_size ? (
-                <span className="ml-1.5 inline-flex items-center rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium">
-                  {header.courier_batch_size} pkgs on vehicle
-                </span>
-              ) : null}
+              <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                <span className="font-medium text-foreground">{courierIdentity || "Assigned Driver"}</span>
+                {header?.courier_role ? (
+                  <span className="inline-flex items-center rounded border px-1 py-0 text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    {header.courier_role === "FIRST_MILE" ? "Pick-Up" : header.courier_role === "LINEHAUL" ? "Linehaul" : "Last-Mile"}
+                  </span>
+                ) : null}
+                {header?.courier_batch_size ? (
+                  <span className="inline-flex items-center rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium">
+                    {header.courier_batch_size} pkgs on vehicle
+                  </span>
+                ) : null}
+              </div>
             </div>
             <div>
               <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Assigned Route</span>

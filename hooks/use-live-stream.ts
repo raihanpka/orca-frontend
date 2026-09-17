@@ -27,6 +27,7 @@ export function useLiveStream(onEvent?: (event: LiveStreamEvent) => void) {
         const parsed = JSON.parse(e.data)
         // Trigger non-blocking cache revalidation immediately across all subscribers
         mutate("/shipments/active?limit=50")
+        mutate((key) => typeof key === "string" && key.startsWith("/analytics/carbon"))
         if (onEvent) {
           onEvent({ event_type: "prediction.updated", ...parsed })
         }
@@ -41,6 +42,7 @@ export function useLiveStream(onEvent?: (event: LiveStreamEvent) => void) {
         // Refresh alerts strip and shipments queue instantly
         mutate("/alerts/recent")
         mutate("/shipments/active?limit=50")
+        mutate((key) => typeof key === "string" && key.startsWith("/analytics/carbon"))
         if (onEvent) {
           onEvent({ event_type: "alert.raised", ...parsed })
         }
