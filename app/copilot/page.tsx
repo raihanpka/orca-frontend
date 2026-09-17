@@ -9,6 +9,22 @@ import { Input } from "@/components/ui/input"
 import { apiFetch } from "@/lib/api"
 import { useWaybill } from "@/store/waybill"
 
+type ToolCall = {
+  id: string
+  name: string
+  description?: string
+  status?: string
+  result?: string
+}
+
+type QuickAction = {
+  id: string
+  label: string
+  tool: string
+  waybill_id?: string
+  requires_approval?: boolean
+}
+
 type AskResponse = {
   answer: string
   citations: string[]
@@ -16,6 +32,8 @@ type AskResponse = {
   waybill_id: string | null
   risk_level: string | null
   note_id: string | null
+  tool_calls?: ToolCall[]
+  quick_actions?: QuickAction[]
 }
 
 type ChatMsg = {
@@ -23,6 +41,8 @@ type ChatMsg = {
   text: string
   citations?: string[]
   waybillId?: string | null
+  toolCalls?: ToolCall[]
+  quickActions?: QuickAction[]
 }
 
 const SUGGESTED = [
@@ -65,6 +85,8 @@ export default function CopilotPage() {
           text: res.answer,
           citations: res.citations,
           waybillId: res.waybill_id,
+          toolCalls: res.tool_calls,
+          quickActions: res.quick_actions,
         },
       ])
     } catch (err) {
@@ -142,14 +164,52 @@ export default function CopilotPage() {
                         Sources: {m.citations.join(", ")}
                       </p>
                     ) : null}
-                    {m.role === "agent" && m.waybillId ? (
-                      <div className="mt-2 flex gap-2">
-                        <Button size="sm" variant="outline" onClick={() => open(m.waybillId as string)}>
-                          Open drawer
-                        </Button>
-                        <Button size="sm" variant="outline" onClick={() => proposeApprove(m.waybillId as string)}>
-                          Propose reroute
-                        </Button>
+                    {m.toolCalls && m.toolCalls.length > 0 ? (
+                      <details className="mt-2 text-xs border rounded bg-muted/20 p-2 cursor-pointer">
+                        <summary className="font-mono text-muted-foreground hover:text-foreground select-none">
+                          Accessed {m.toolCalls.length} tool{m.toolCalls.length > 1 ? "s" : ""} ({m.toolCalls.map((t) => t.name).join(", ")})
+                        </summary>
+                        <div className="mt-2 space-y-1.5 pt-1.5 border-t">
+                          {m.toolCalls.map((t) => (
+                            <div key={t.id} className="flex items-center justify-between text-xs">
+                              <span className="font-mono font-medium">{t.name}</span>
+                              <span className="text-muted-foreground font-mono">{t.result ?? t.status ?? "executed"}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </details>
+                    ) : null}
+                    {m.role === "agent" && (m.waybillId || (m.quickActions && m.quickActions.length > 0)) ? (
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {m.quickActions && m.quickActions.length > 0 ? (
+                          m.quickActions.map((action) => (
+                            <Button
+                              key={action.id}
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                if (action.tool === "open_drawer" && action.waybill_id) {
+                                  open(action.waybill_id)
+                                } else if (action.tool === "reroute_waybill" && action.waybill_id) {
+                                  void proposeApprove(action.waybill_id)
+                                } else if (action.waybill_id) {
+                                  open(action.waybill_id)
+                                }
+                              }}
+                            >
+                              {action.label}
+                            </Button>
+                          ))
+                        ) : (
+                          <>
+                            <Button size="sm" variant="outline" onClick={() => open(m.waybillId as string)}>
+                              Open drawer
+                            </Button>
+                            <Button size="sm" variant="outline" onClick={() => proposeApprove(m.waybillId as string)}>
+                              Propose reroute
+                            </Button>
+                          </>
+                        )}
                       </div>
                     ) : null}
                   </li>
