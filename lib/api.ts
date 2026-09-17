@@ -184,10 +184,11 @@ export async function apiFetch<T>(path: string, init?: RequestInit, timeoutMs = 
       }
     });
 
-    // If remote returns 404 and API_BASE is remote, fallback to local core gateway
-    if (response.status === 404 && API_BASE !== localBase && typeof window !== "undefined") {
+    // If remote returns 404, fallback to local gateway or Next.js internal API route
+    if (response.status === 404 && typeof window !== "undefined") {
       try {
-        const fallbackRes = await fetch(`${localBase}${path}`, {
+        const fallbackUrl = path === "/analytics/carriers" ? "/api/analytics/carriers" : `${localBase}${path}`;
+        const fallbackRes = await fetch(fallbackUrl, {
           ...init,
           signal: controller.signal,
           headers: {

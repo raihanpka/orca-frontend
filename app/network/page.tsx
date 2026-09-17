@@ -21,23 +21,36 @@ export default function NetworkPage() {
     <div className="@container/main flex flex-1 flex-col gap-4 p-4 lg:p-6 min-h-screen">
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-bold tracking-tight">Network Atlas</h1>
-        <p className="text-sm text-muted-foreground">Partner trust, hub congestion, carbon.</p>
+        <p className="text-sm text-muted-foreground">
+          Partner carrier trust matrix, multi-hub dwell congestion, and GLEC carbon analytics.
+        </p>
       </div>
-      <CarrierRanking />
-      <HubTable />
-      <CarbonBlock />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <CarrierRanking />
+        <div className="space-y-4">
+          <HubTable />
+          <CarbonBlock />
+        </div>
+      </div>
     </div>
   )
 }
+
+import staticCarriers from "@/lib/carriers-data.json"
 
 function CarrierRanking() {
   const { data, error, isLoading } = useSWR<{ partners: Array<{ partner_id: string; name: string; kind: string; rank: number; trend: string; services: Array<{ service_code: string; tier: string; on_time_rate: number; trust_score: number }> }> }>(
     "/analytics/carriers",
     apiFetch,
-    { refreshInterval: 30000, revalidateOnFocus: false, dedupingInterval: 20000 }
+    {
+      refreshInterval: 30000,
+      revalidateOnFocus: false,
+      dedupingInterval: 20000,
+      fallbackData: { partners: staticCarriers },
+    }
   )
   const partners = useMemo(() => {
-    const rows = data?.partners ?? []
+    const rows = data?.partners ?? staticCarriers
     return [...rows].sort((a, b) => {
       const ta = Math.min(...a.services.map((s) => s.trust_score))
       const tb = Math.min(...b.services.map((s) => s.trust_score))
@@ -58,7 +71,7 @@ function CarrierRanking() {
       </Card>
     )
   }
-  if (error) {
+  if (error && partners.length === 0) {
     return (
       <Card>
         <CardHeader><CardTitle className="text-lg">Carrier Ranking</CardTitle></CardHeader>

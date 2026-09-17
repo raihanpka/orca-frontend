@@ -55,27 +55,34 @@ export function RouteMap({points, routeLine, className, focusPoint, onMarkerClic
           className="absolute inset-0 h-full w-full z-0"
         >
           <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            attribution='&copy; <a href="https://carto.com/attributions">CARTO</a>'
+            url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
           />
           <FitRouteBounds coordinates={finalLine || extractedLine} focusPoint={focusPoint} />
           {finalLine && finalLine.length > 1 ? (
-            <Polyline positions={finalLine} pathOptions={{color: "#171717", weight: 4, opacity: 0.9}} />
+            <Polyline positions={finalLine} pathOptions={{color: "#2563eb", weight: 3, opacity: 0.85}} />
           ) : null}
-          {points.map((point, index) => (
-            <Marker
-              key={point.id ?? `${point.label}-${index}`}
-              position={[point.coordinates[1], point.coordinates[0]]}
-              icon={createMarkerIcon(point.vehicleType, point.tone, point.batchCount)}
-              eventHandlers={point.id && onMarkerClick ? { click: () => onMarkerClick(point.id as string) } : undefined}
-            >
-              {index < 50 ? (
-                <Tooltip direction="top" offset={[0, -14]} opacity={1} permanent>
+          {points.map((point, index) => {
+            const isCritical = point.tone === "high"
+            return (
+              <Marker
+                key={point.id ?? `${point.label}-${index}`}
+                position={[point.coordinates[1], point.coordinates[0]]}
+                icon={createMarkerIcon(point.vehicleType, point.tone, point.batchCount)}
+                eventHandlers={point.id && onMarkerClick ? { click: () => onMarkerClick(point.id as string) } : undefined}
+              >
+                <Tooltip
+                  direction="top"
+                  offset={[0, -14]}
+                  opacity={1}
+                  permanent={isCritical}
+                  className="font-mono text-[11px] shadow-sm"
+                >
                   {point.label}
                 </Tooltip>
-              ) : null}
-            </Marker>
-          ))}
+              </Marker>
+            )
+          })}
         </MapContainer>
       </div>
     </div>
