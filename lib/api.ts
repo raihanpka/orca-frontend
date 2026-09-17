@@ -59,6 +59,16 @@ export type ShipmentDetail = {
     emission_factor: number | null;
     glec_version: string | null;
   } | null;
+  active_manifest?: {
+    id: string;
+    external_id?: string | null;
+    destination_zone: string;
+    package_weight_display: string;
+    sla_deadline?: string | null;
+    sla_risk_score: number;
+    is_current: boolean;
+    is_most_critical: boolean;
+  }[];
 };
 
 export type ShapContribution = {

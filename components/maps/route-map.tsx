@@ -96,9 +96,9 @@ function FitRouteBounds({coordinates, focusPoint}: {coordinates: [number, number
 }
 
 function vehicleGlyph(vehicleType?: string) {
-  // Bike for scooter, Car for van, Truck for trucks, per design spec.
-  if (vehicleType === "scooter_electric") return <Bike size={13} strokeWidth={2.5} aria-hidden />
-  if (vehicleType === "van_diesel") return <Car size={13} strokeWidth={2.5} aria-hidden />
+  // Bike for motorcycles and scooters, Car for vans and pickups, Truck for heavier transport.
+  if (vehicleType === "scooter_electric" || vehicleType === "motorcycle_petrol") return <Bike size={13} strokeWidth={2.5} aria-hidden />
+  if (vehicleType === "van_diesel" || vehicleType === "pickup_diesel") return <Car size={13} strokeWidth={2.5} aria-hidden />
   if (vehicleType) return <Truck size={13} strokeWidth={2.5} aria-hidden />
   return <span style={{ fontSize: 12, fontWeight: 700 }}>V</span>
 }

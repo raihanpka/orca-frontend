@@ -79,11 +79,11 @@ function DrawerBody({ id, tab, onTab }: { id: string; tab: string; onTab: (t: st
               size="sm"
               variant="outline"
               onClick={() => {
-                const text = encodeURIComponent(`ORCA Alert: Operational update for waybill ${header?.external_id ?? id}. Status: ${header?.status ?? "active"}.`)
+                const text = encodeURIComponent(`ORCA Logistics Alert: Operational notice for waybill ${header?.external_id ?? id}. Assigned driver: ${header?.driver_name ?? "Courier"}. Status: ${header?.status ?? "active"}.`)
                 window.open(`https://wa.me/?text=${text}`, "_blank")
               }}
             >
-              Dispatch WA
+              Contact Courier
             </Button>
             {openAlert ? (
               <Button size="sm" variant="outline" disabled={acking} onClick={acknowledge}>
@@ -94,27 +94,63 @@ function DrawerBody({ id, tab, onTab }: { id: string; tab: string; onTab: (t: st
         </div>
 
         {courierIdentity || header?.route_summary ? (
-          <div className="grid grid-cols-2 gap-2 pt-2 border-t text-xs">
-            <div>
-              <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Courier & Vehicle</span>
-              <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                <span className="font-medium text-foreground">{courierIdentity || "Assigned Driver"}</span>
-                {header?.courier_role ? (
-                  <span className="inline-flex items-center rounded border px-1 py-0 text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    {header.courier_role === "FIRST_MILE" ? "Pick-Up" : header.courier_role === "LINEHAUL" ? "Linehaul" : "Last-Mile"}
-                  </span>
-                ) : null}
-                {header?.courier_batch_size ? (
-                  <span className="inline-flex items-center rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium">
-                    {header.courier_batch_size} pkgs on vehicle
-                  </span>
-                ) : null}
+          <div className="space-y-2 pt-2 border-t text-xs">
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Courier & Vehicle</span>
+                <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                  <span className="font-medium text-foreground">{courierIdentity || "Assigned Driver"}</span>
+                  {header?.courier_role ? (
+                    <span className="inline-flex items-center rounded border px-1 py-0 text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      {header.courier_role === "FIRST_MILE" ? "Pick-Up" : header.courier_role === "LINEHAUL" ? "Linehaul" : "Last-Mile"}
+                    </span>
+                  ) : null}
+                  {header?.courier_batch_size ? (
+                    <span className="inline-flex items-center rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium">
+                      {header.courier_batch_size} pkgs on vehicle
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+              <div>
+                <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Assigned Route</span>
+                <span className="font-medium text-foreground">{header?.route_summary ?? `${header?.origin_hub_id} ➔ ${header?.destination_zone}`}</span>
               </div>
             </div>
-            <div>
-              <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Assigned Route</span>
-              <span className="font-medium text-foreground">{header?.route_summary ?? `${header?.origin_hub_id} ➔ ${header?.destination_zone}`}</span>
-            </div>
+
+            {header?.active_manifest && header.active_manifest.length > 1 ? (
+              <div className="mt-2 rounded-md border bg-muted/40 p-2.5">
+                <div className="flex items-center justify-between pb-1.5 border-b mb-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                    Active Vehicle Manifest ({header.active_manifest.length} Shipments)
+                  </span>
+                  <span className="text-[10px] text-muted-foreground">Driver Batch Run</span>
+                </div>
+                <div className="space-y-1.5 max-h-[120px] overflow-y-auto pr-1">
+                  {header.active_manifest.map((item) => (
+                    <div
+                      key={item.id}
+                      className={`flex items-center justify-between gap-1.5 rounded px-2 py-1 text-[11px] ${
+                        item.is_current ? "bg-background font-semibold border shadow-2xs" : "hover:bg-background/60"
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="font-mono text-[10px] text-foreground truncate">{item.external_id ?? item.id.slice(0, 8)}</span>
+                        <span className="text-[10px] text-muted-foreground">{item.package_weight_display}</span>
+                        {item.is_most_critical ? (
+                          <span className="inline-flex items-center rounded bg-red-100 px-1 py-0 text-[8px] font-bold uppercase tracking-wider text-red-800 dark:bg-red-950 dark:text-red-200">
+                            Critical SLA
+                          </span>
+                        ) : null}
+                      </div>
+                      <div className="text-right text-[10px] text-muted-foreground shrink-0">
+                        {item.destination_zone.split(",")[0]}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </div>
         ) : null}
       </div>

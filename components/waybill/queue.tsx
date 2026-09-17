@@ -103,21 +103,24 @@ export function RiskQueue({ hubFilter }: { hubFilter: string | null }) {
     }
   )
 
+  const [roleFilter, setRoleFilter] = useState<string | null>(null)
+
   const rows = useMemo(() => {
     const all = data?.shipments ?? []
     const byHub = hubFilter ? all.filter((r) => r.origin_hub_id === hubFilter) : all
+    const byRole = roleFilter ? byHub.filter((r) => r.courier_role === roleFilter) : byHub
     const q = searchQuery.trim().toLowerCase()
     const searched = q
-      ? byHub.filter((r) =>
+      ? byRole.filter((r) =>
           (r.external_id ?? r.id).toLowerCase().includes(q) ||
           r.destination_zone.toLowerCase().includes(q) ||
           (r.driver_name ?? "").toLowerCase().includes(q) ||
           (r.partner_name ?? "").toLowerCase().includes(q) ||
           (r.vehicle_plate ?? "").toLowerCase().includes(q)
         )
-      : byHub
+      : byRole
     return [...searched].sort((a, b) => (b.sla_risk_score ?? 0) - (a.sla_risk_score ?? 0))
-  }, [data, hubFilter, searchQuery])
+  }, [data, hubFilter, roleFilter, searchQuery])
 
   if (isLoading && !data) return <QueueSkeleton />
 
@@ -141,15 +144,38 @@ export function RiskQueue({ hubFilter }: { hubFilter: string | null }) {
 
   return (
     <div className="space-y-3">
-      <div className="relative">
-        <SearchIcon className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden />
-        <Input
-          aria-label="Search shipments"
-          placeholder="Search AWB or destination"
-          className="pl-9"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-        />
+      <div className="flex flex-col sm:flex-row gap-2">
+        <div className="relative flex-1">
+          <SearchIcon className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden />
+          <Input
+            aria-label="Search shipments"
+            placeholder="Search AWB, driver, partner, or plate..."
+            className="pl-9 text-xs"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+        </div>
+        <div className="flex items-center gap-1 shrink-0 overflow-x-auto">
+          {[
+            { label: "All Roles", value: null },
+            { label: "Last-Mile", value: "LAST_MILE" },
+            { label: "Linehaul", value: "LINEHAUL" },
+            { label: "Pick-Up", value: "FIRST_MILE" },
+          ].map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              onClick={() => setRoleFilter(item.value)}
+              className={`px-2.5 py-1 text-xs rounded border transition-colors ${
+                roleFilter === item.value
+                  ? "bg-foreground text-background font-medium border-foreground"
+                  : "bg-background text-muted-foreground hover:bg-muted"
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
       </div>
       <Table>
         <TableHeader>
