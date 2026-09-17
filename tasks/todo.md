@@ -57,7 +57,7 @@ Old pages stay mounted, no visual change beyond nav.
 
 ## Checkpoint: Foundation
 
-- [x] All tests pass (`pnpm lint` — 0 error, 0 warning)
+- [x] All tests pass (`pnpm lint`, 0 error, 0 warning)
 - [x] Application builds without errors (`pnpm build`)
 - [x] Drawer opens and closes, no data yet
 - [x] Review with human before proceeding
