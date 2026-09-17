@@ -2,12 +2,13 @@
 
 import { memo, useMemo, useState } from "react"
 import useSWR from "swr"
-import { TriangleAlertIcon, SearchIcon } from "lucide-react"
+import { TriangleAlertIcon, SearchIcon, RotateCcwIcon } from "lucide-react"
 
+import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { apiFetch, type ActiveShipmentsResponse, type Shipment } from "@/lib/api"
-import { formatDateTime, formatNumber } from "@/lib/utils"
+import { formatDateTime, formatHubName, formatNumber, formatStatus, formatVehicleType, toTitleCase } from "@/lib/utils"
 import { useWaybill } from "@/store/waybill"
 
 const pollInterval = Number(process.env.NEXT_PUBLIC_POLL_INTERVAL_MS ?? 15000)
@@ -20,8 +21,10 @@ function RiskBadge({ score }: { score: number | null | undefined }) {
   const high = score >= 70
   return (
     <span className="inline-flex items-center gap-1 text-xs font-medium">
-      {high ? <TriangleAlertIcon className="h-3 w-3" aria-hidden /> : null}
-      {high ? "High" : "Low"} {formatNumber(score, 0)}
+      {high ? <TriangleAlertIcon className="h-3 w-3 text-red-500" aria-hidden /> : null}
+      <span className={high ? "font-semibold text-red-600 dark:text-red-400" : "text-muted-foreground"}>
+        {high ? "High" : "Low"} {formatNumber(score, 0)}
+      </span>
     </span>
   )
 }
@@ -30,8 +33,11 @@ const ShipmentRow = memo(function ShipmentRow({ shipment }: { shipment: Shipment
   // One row reconciles per poll tick, stable key from shipment.id.
   const open = useWaybill((s) => s.open)
   const batchCount = shipment.courier_batch_size ?? 1
-  const partnerAndDriver = [shipment.partner_name, shipment.driver_name].filter(Boolean).join(" • ")
-  const vehicleDesc = [shipment.vehicle_plate, shipment.vehicle_type.replace(/_/g, " ")].filter(Boolean).join(" / ")
+  const partnerName = shipment.partner_name ? toTitleCase(shipment.partner_name) : null
+  const driverName = shipment.driver_name ? toTitleCase(shipment.driver_name) : null
+  const partnerAndDriver = [partnerName, driverName].filter(Boolean).join(" • ")
+  const vehicleTypeFormatted = formatVehicleType(shipment.vehicle_type)
+  const vehicleDesc = [shipment.vehicle_plate, vehicleTypeFormatted].filter(Boolean).join(" / ")
 
   const roleBadge = shipment.courier_role === "FIRST_MILE"
     ? "Pick-Up"
@@ -39,8 +45,12 @@ const ShipmentRow = memo(function ShipmentRow({ shipment }: { shipment: Shipment
     ? "Linehaul"
     : "Last-Mile"
 
+  const routeFormatted = shipment.route_summary
+    ? toTitleCase(shipment.route_summary)
+    : `${formatHubName(shipment.origin_hub_id)} ➔ ${toTitleCase(shipment.destination_zone)}`
+
   return (
-    <TableRow>
+    <TableRow className="hover:bg-muted/40 transition-colors">
       <TableCell className="space-y-0.5">
         <div className="font-mono text-xs font-semibold">{shipment.external_id ?? shipment.id.slice(0, 8)}</div>
         <div className="text-[11px] text-muted-foreground">{shipment.package_weight_display ?? "1.2 kg"}</div>
@@ -61,7 +71,7 @@ const ShipmentRow = memo(function ShipmentRow({ shipment }: { shipment: Shipment
       </TableCell>
       <TableCell className="space-y-0.5">
         <div className="text-xs font-medium">
-          {shipment.route_summary ?? `${shipment.origin_hub_id} ➔ ${shipment.destination_zone}`}
+          {routeFormatted}
         </div>
         <button
           type="button"
@@ -72,7 +82,7 @@ const ShipmentRow = memo(function ShipmentRow({ shipment }: { shipment: Shipment
         </button>
       </TableCell>
       <TableCell><RiskBadge score={shipment.sla_risk_score} /></TableCell>
-      <TableCell className="font-mono tabular-nums text-xs">{shipment.status}</TableCell>
+      <TableCell className="font-medium text-xs text-muted-foreground">{formatStatus(shipment.status)}</TableCell>
     </TableRow>
   )
 })
@@ -88,7 +98,13 @@ function QueueSkeleton() {
   )
 }
 
-export function RiskQueue({ hubFilter }: { hubFilter: string | null }) {
+export function RiskQueue({
+  hubFilter,
+  onClearHubFilter,
+}: {
+  hubFilter: string | null
+  onClearHubFilter?: () => void
+}) {
   // Risk queue reads active shipments, filters locally, opens drawer on click.
   const [searchQuery, setSearchQuery] = useState("")
 
@@ -122,25 +138,24 @@ export function RiskQueue({ hubFilter }: { hubFilter: string | null }) {
     return [...searched].sort((a, b) => (b.sla_risk_score ?? 0) - (a.sla_risk_score ?? 0))
   }, [data, hubFilter, roleFilter, searchQuery])
 
+  function handleResetFilters() {
+    setSearchQuery("")
+    setRoleFilter(null)
+    if (onClearHubFilter) onClearHubFilter()
+  }
+
   if (isLoading && !data) return <QueueSkeleton />
 
   if (error) {
     return (
-      <div role="status" className="text-center py-8">
+      <div role="status" className="text-center py-8 rounded-lg border bg-card">
         <p className="text-sm font-medium">Queue unavailable</p>
         <p className="mt-1 text-sm text-muted-foreground">Check the API token, then retry.</p>
       </div>
     )
   }
 
-  if (rows.length === 0) {
-    return (
-      <div role="status" className="text-center py-8">
-        <p className="text-sm font-medium">No active shipments found</p>
-        <p className="mt-1 text-sm text-muted-foreground">New orders appear here on the next poll.</p>
-      </div>
-    )
-  }
+  const isFiltered = Boolean(hubFilter || roleFilter || searchQuery.trim())
 
   return (
     <div className="space-y-3">
@@ -161,38 +176,66 @@ export function RiskQueue({ hubFilter }: { hubFilter: string | null }) {
             { label: "Last-Mile", value: "LAST_MILE" },
             { label: "Linehaul", value: "LINEHAUL" },
             { label: "Pick-Up", value: "FIRST_MILE" },
-          ].map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              onClick={() => setRoleFilter(item.value)}
-              className={`px-2.5 py-1 text-xs rounded border transition-colors ${
-                roleFilter === item.value
-                  ? "bg-foreground text-background font-medium border-foreground"
-                  : "bg-background text-muted-foreground hover:bg-muted"
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+          ].map((item) => {
+            const isSelected = roleFilter === item.value
+            return (
+              <button
+                key={item.label}
+                type="button"
+                onClick={() => setRoleFilter(isSelected ? null : item.value)}
+                className={`px-2.5 py-1 text-xs rounded border transition-colors ${
+                  isSelected
+                    ? "bg-foreground text-background font-medium border-foreground"
+                    : "bg-background text-muted-foreground hover:bg-muted"
+                }`}
+              >
+                {item.label}
+              </button>
+            )
+          })}
         </div>
       </div>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Package / AWB</TableHead>
-            <TableHead>Courier & Vehicle</TableHead>
-            <TableHead>Route & Schedule</TableHead>
-            <TableHead>Risk</TableHead>
-            <TableHead>Status</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((shipment) => (
-            <ShipmentRow key={shipment.id} shipment={shipment} />
-          ))}
-        </TableBody>
-      </Table>
+
+      {rows.length === 0 ? (
+        <div role="status" className="text-center py-10 rounded-lg border bg-card/50 flex flex-col items-center justify-center gap-2">
+          <p className="text-sm font-medium">No active shipments found</p>
+          <p className="text-xs text-muted-foreground max-w-sm">
+            {isFiltered
+              ? "No shipments match the current hub, role, or search filters."
+              : "New orders appear here on the next poll."}
+          </p>
+          {isFiltered && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleResetFilters}
+              className="mt-2 text-xs gap-1.5"
+            >
+              <RotateCcwIcon className="h-3.5 w-3.5" />
+              Reset All Filters
+            </Button>
+          )}
+        </div>
+      ) : (
+        <div className="rounded-lg border bg-card">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="pl-4">Package / AWB</TableHead>
+                <TableHead>Courier & Vehicle</TableHead>
+                <TableHead>Route & Schedule</TableHead>
+                <TableHead>Risk</TableHead>
+                <TableHead className="pr-4">Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((shipment) => (
+                <ShipmentRow key={shipment.id} shipment={shipment} />
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
     </div>
   )
 }

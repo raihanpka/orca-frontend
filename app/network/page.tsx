@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { apiFetch, type CarbonAnalytics, type HubMetric } from "@/lib/api"
-import { formatNumber } from "@/lib/utils"
+import { formatHubName, formatNumber, formatVehicleType, toTitleCase } from "@/lib/utils"
 
 const chartConfig = {
   co2_kg: { label: "CO2 kg", color: "hsl(var(--chart-2))" },
@@ -103,10 +103,10 @@ function CarrierRanking() {
               const onTime = Math.min(...p.services.map((s) => s.on_time_rate))
               return (
                 <TableRow key={p.partner_id}>
-                  <TableCell className="pl-6 font-medium">{p.name} ({p.services.map((s) => s.service_code).join(", ")})</TableCell>
+                  <TableCell className="pl-6 font-medium">{toTitleCase(p.name)} ({p.services.map((s) => s.service_code).join(", ")})</TableCell>
                   <TableCell className="text-right font-mono tabular-nums">{formatNumber(trust, 2)}</TableCell>
                   <TableCell className="text-right font-mono tabular-nums">{formatNumber(onTime, 2)}</TableCell>
-                  <TableCell className="pr-6 text-sm">{p.trend}</TableCell>
+                  <TableCell className="pr-6 text-sm capitalize">{toTitleCase(p.trend)}</TableCell>
                 </TableRow>
               )
             })}
@@ -170,10 +170,10 @@ function HubTable() {
           <TableBody>
             {hubs.map((hub) => (
               <TableRow key={hub.hub_id}>
-                <TableCell className="pl-6 font-medium">{hub.hub_name}</TableCell>
+                <TableCell className="pl-6 font-medium">{formatHubName(hub.hub_name)}</TableCell>
                 <TableCell className="text-right font-mono tabular-nums">{hub.current_inbound_volume}</TableCell>
                 <TableCell className="text-right font-mono tabular-nums">{formatNumber(hub.avg_dwell_time_min, 0)}</TableCell>
-                <TableCell className="pr-6 text-sm">{hub.congestion_level}</TableCell>
+                <TableCell className="pr-6 text-sm">{toTitleCase(hub.congestion_level)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -203,7 +203,7 @@ function CarbonBlock() {
       ...byDay.map((item) => [item.date, item.co2_kg.toString(), item.shipment_count.toString()]),
       [],
       ["vehicle_type", "co2_kg", "shipment_count"],
-      ...byVehicle.map((item) => [item.vehicle_type, item.co2_kg.toString(), item.shipment_count.toString()]),
+      ...byVehicle.map((item) => [formatVehicleType(item.vehicle_type), item.co2_kg.toString(), item.shipment_count.toString()]),
     ]
     const csv = rows.map((row) => row.join(",")).join("\n")
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" })

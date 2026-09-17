@@ -168,10 +168,13 @@ export type RouteOptimizationResponse = {
 };
 
 export async function apiFetch<T>(path: string, init?: RequestInit, timeoutMs = 120_000): Promise<T> {
+  // Fetch with fallback to local gateway if remote proxy returns 404/failure.
   const controller = new AbortController();
   const timerId = setTimeout(() => controller.abort(), timeoutMs);
+  const localBase = "http://localhost:8010";
+
   try {
-    const response = await fetch(`${API_BASE}${path}`, {
+    let response = await fetch(`${API_BASE}${path}`, {
       ...init,
       signal: controller.signal,
       headers: {
@@ -180,6 +183,27 @@ export async function apiFetch<T>(path: string, init?: RequestInit, timeoutMs = 
         ...(init?.headers ?? {})
       }
     });
+
+    // If remote returns 404 and API_BASE is remote, fallback to local core gateway
+    if (response.status === 404 && API_BASE !== localBase && typeof window !== "undefined") {
+      try {
+        const fallbackRes = await fetch(`${localBase}${path}`, {
+          ...init,
+          signal: controller.signal,
+          headers: {
+            "Content-Type": "application/json",
+            "X-API-Token": API_TOKEN,
+            ...(init?.headers ?? {})
+          }
+        });
+        if (fallbackRes.ok) {
+          response = fallbackRes;
+        }
+      } catch {
+        // Keep original 404 response if fallback is unreachable
+      }
+    }
+
     if (!response.ok) {
       throw new Error(`API request failed: ${response.status}`);
     }

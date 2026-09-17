@@ -4,6 +4,7 @@ import useSWR from "swr"
 
 import { Button } from "@/components/ui/button"
 import { apiFetch } from "@/lib/api"
+import { formatHubName, toTitleCase } from "@/lib/utils"
 
 type DebtBuffer = {
   planned_duration_min: number
@@ -80,19 +81,19 @@ export function CustodyTab({ id }: { id: string }) {
       {data.timeline.map((leg) => (
         <li
           key={leg.leg_no}
-          className={`border rounded-md p-3 ${leg.custody_gap ? "border-red-300 bg-red-50" : ""}`}
+          className={`border rounded-md p-3 ${leg.custody_gap ? "border-red-300 bg-red-50 dark:bg-red-950/20" : ""}`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-sm font-medium">Leg {leg.leg_no} ({leg.leg_type})</span>
-            <span className={`text-xs font-medium ${leg.custody_gap ? "text-red-700" : ""}`}>
-              {leg.custody_gap ? "Gap: missing scan" : leg.scan_status}
+            <span className="text-sm font-medium">Leg {leg.leg_no} ({toTitleCase(leg.leg_type)})</span>
+            <span className={`text-xs font-medium ${leg.custody_gap ? "text-red-700 dark:text-red-400" : ""}`}>
+              {leg.custody_gap ? "Gap: missing scan" : toTitleCase(leg.scan_status)}
             </span>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
-            {leg.from_node} to {leg.to_node}
+            {formatHubName(leg.from_node)} to {formatHubName(leg.to_node)}
           </p>
           <p className="mt-1 text-xs">
-            Carrier {leg.carrier ?? data.carrier_partner_id}, run {leg.vehicle_run_id ?? "unassigned"}
+            Carrier {leg.carrier ? toTitleCase(leg.carrier) : toTitleCase(data.carrier_partner_id)}, run {leg.vehicle_run_id ?? "unassigned"}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
             Boarded {leg.boarded_at ?? "no scan"}, alighted {leg.alighted_at ?? "no scan"}

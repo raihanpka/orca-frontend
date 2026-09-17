@@ -5,13 +5,14 @@ import { RiskBadge } from "@/components/dashboard/risk-badge"
 import { formatNumber, riskLevel } from "@/lib/utils"
 
 function RiskGauge({ score }: { score: number }) {
+  // Render risk gauge with colors matching riskLevel.
   const level = riskLevel(score)
   const color =
-    level === "high" ? "text-rose-600" : level === "medium" ? "text-amber-600" : "text-emerald-600"
+    level === "High" ? "text-rose-600" : level === "Medium" ? "text-amber-600" : "text-emerald-600"
   const bg =
-    level === "high"
+    level === "High"
       ? "bg-rose-50 border-rose-200"
-      : level === "medium"
+      : level === "Medium"
         ? "bg-amber-50 border-amber-200"
         : "bg-emerald-50 border-emerald-200"
 

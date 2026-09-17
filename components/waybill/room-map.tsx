@@ -91,5 +91,18 @@ export function RoomMap({ hubFilter }: { hubFilter: string | null }) {
     })
   }, [data, hubs, hubFilter, nowMs])
 
-  return <RouteMap points={points} className="h-full min-h-[420px] w-full" onMarkerClick={open} />
+  const focusPoint = useMemo(() => {
+    if (!hubFilter || !hubs?.hubs) return null
+    const found = hubs.hubs.find((h) => h.id === hubFilter)
+    return found ? ([found.lng, found.lat] as [number, number]) : null
+  }, [hubFilter, hubs])
+
+  return (
+    <RouteMap
+      points={points}
+      focusPoint={focusPoint}
+      className="h-[360px] lg:h-[400px] w-full rounded-xl border border-border/80 shadow-xs"
+      onMarkerClick={open}
+    />
+  )
 }

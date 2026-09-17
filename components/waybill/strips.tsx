@@ -31,6 +31,8 @@ export function AlertStrip({ dismissedId, onDismissed }: { dismissedId: string |
   )
 }
 
+import { formatHubName, toTitleCase } from "@/lib/utils"
+
 export function HubStrip({
   hubFilter,
   onSelect,
@@ -49,24 +51,49 @@ export function HubStrip({
   if (hubs.length === 0) return null
 
   return (
-    <div className="flex flex-wrap gap-2" role="group" aria-label="Hub filter">
+    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Hub filter">
       <Button
         variant={hubFilter === null ? "default" : "outline"}
-        size="sm"
+        size="xs"
+        className="h-7 text-xs font-semibold px-2.5 rounded-md"
         onClick={() => onSelect(null)}
       >
-        All hubs
+        All Hubs
       </Button>
-      {hubs.map((hub) => (
-        <Button
-          key={hub.hub_id}
-          variant={hubFilter === hub.hub_id ? "default" : "outline"}
-          size="sm"
-          onClick={() => onSelect(hub.hub_id === hubFilter ? null : hub.hub_id)}
-        >
-          {hub.hub_name} ({hub.congestion_level})
-        </Button>
-      ))}
+      {hubs.map((hub) => {
+        const isSelected = hubFilter === hub.hub_id
+        const congestionTitle = toTitleCase(hub.congestion_level)
+        const isHigh = hub.congestion_level === "high"
+        const isMedium = hub.congestion_level === "medium"
+
+        return (
+          <button
+            key={hub.hub_id}
+            type="button"
+            onClick={() => onSelect(isSelected ? null : hub.hub_id)}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-md border transition-all select-none ${
+              isSelected
+                ? "bg-primary text-primary-foreground font-semibold border-primary shadow-xs ring-1 ring-primary/40"
+                : "bg-card text-foreground/80 hover:bg-muted/70 hover:text-foreground border-border/80"
+            }`}
+          >
+            <span>{formatHubName(hub.hub_name)}</span>
+            <span
+              className={`inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-semibold tracking-wide ${
+                isSelected
+                  ? "bg-primary-foreground/20 text-primary-foreground"
+                  : isHigh
+                  ? "bg-red-500/15 text-red-700 dark:text-red-400"
+                  : isMedium
+                  ? "bg-amber-500/15 text-amber-700 dark:text-amber-400"
+                  : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+              }`}
+            >
+              {congestionTitle}
+            </span>
+          </button>
+        )
+      })}
     </div>
   )
 }

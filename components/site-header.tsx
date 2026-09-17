@@ -8,6 +8,8 @@ import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { SettingsDialog } from "@/components/settings-dialog";
 
+import { NotificationCenter } from "@/components/notification-center";
+
 export function SiteHeader() {
   const pathname = usePathname();
 
@@ -26,13 +28,14 @@ export function SiteHeader() {
         />
         <h1 className="text-base font-medium">{title}</h1>
         <div className="ml-auto flex items-center gap-2">
+          <NotificationCenter />
           <SettingsDialog>
             <Button size="sm" variant="outline" aria-label="Runtime settings">
               <Settings2Icon className="h-4 w-4" aria-hidden />
               Settings
             </Button>
           </SettingsDialog>
-          <Button size="sm" render={<Link href="/shipments/new" />}>
+          <Button size="sm" nativeButton={false} render={<Link href="/shipments/new" />}>
             New shipment
           </Button>
         </div>
