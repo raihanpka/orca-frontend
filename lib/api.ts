@@ -47,7 +47,8 @@ export type ShipmentDetail = {
 
 export type ShapContribution = {
   feature: string;
-  value: number;
+  display_name?: string;
+  value: number | string;
   contribution: number;
 };
 
@@ -63,11 +64,7 @@ export type PredictionDetail = {
   sla_risk_score: number;
   predicted_delay_hours: number;
   model_version: string;
-  shap_contributions: Array<{
-    feature: string;
-    value: number;
-    contribution: number;
-  }>;
+  shap_contributions: ShapContribution[];
   intervention_options: string[];
 };
 

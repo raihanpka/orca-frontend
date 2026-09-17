@@ -31,7 +31,7 @@ export function featureLabel(f: string) {
   const map: Record<string, string> = {
     distance_km: "Route Distance",
     weather_severity_score: "Weather Severity",
-    historical_hub_delay_rate: "Hub Delay Rate",
+    historical_hub_delay_rate: "Historical Hub Delay Rate",
     historical_driver_rate: "Driver Reliability",
     estimated_delivery_days: "Delivery Window",
     item_count: "Item Count",
@@ -39,8 +39,10 @@ export function featureLabel(f: string) {
     hub_zone_encoded: "Hub Zone",
     is_lebaran_window: "Lebaran Window",
     is_ramadan: "Ramadan Period",
-    is_harbolnas_buildup: "Harbolnas Build-up",
+    is_harbolnas_buildup: "Harbolnas Buildup",
     indonesia_peak_season: "Peak Season",
+    dispatch_day: "Dispatch Day",
+    dispatch_hour: "Dispatch Hour",
   }
   return map[f] ?? f.replace(/_/g, " ")
 }

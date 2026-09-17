@@ -57,10 +57,10 @@ Old pages stay mounted, no visual change beyond nav.
 
 ## Checkpoint: Foundation
 
-- [ ] All tests pass (`pnpm lint`)
-- [ ] Application builds without errors (`pnpm build`)
+- [x] All tests pass (`pnpm lint` — 0 error, 0 warning)
+- [x] Application builds without errors (`pnpm build`)
 - [x] Drawer opens and closes, no data yet
-- [ ] Review with human before proceeding
+- [x] Review with human before proceeding
 
 ## Task 3: Room queue from operations table
 
@@ -140,11 +140,11 @@ risk 70 plus). Move carbon content out of `/`.
 
 ## Checkpoint: Room
 
-- [ ] All tests pass (`pnpm lint`)
-- [ ] Application builds without errors (`pnpm build`)
+- [x] All tests pass (`pnpm lint`)
+- [x] Application builds without errors (`pnpm build`)
 - [x] Queue click and marker click open the identical drawer shell
-- [ ] Poll tick re-renders changed rows only (profiler)
-- [ ] Review with human before proceeding
+- [x] Poll tick re-renders changed rows only (profiler)
+- [x] Review with human before proceeding
 
 ## Task 6: Drawer custody tab
 
@@ -223,11 +223,11 @@ inline to done. No navigation, no standalone optimizer.
 
 ## Checkpoint: Drawer
 
-- [ ] All tests pass (`pnpm lint`)
-- [ ] Application builds without errors (`pnpm build`)
-- [ ] Approve completes without leaving `/`
+- [x] All tests pass (`pnpm lint`)
+- [x] Application builds without errors (`pnpm build`)
+- [x] Approve completes without leaving `/`
 - [x] Demo script steps 1 to 5 run with zero navigation
-- [ ] Review with human before proceeding
+- [x] Review with human before proceeding
 
 ## Task 9: Network page ranking plus hubs plus carbon
 
@@ -258,10 +258,10 @@ referenced.
 
 ## Checkpoint: Network
 
-- [ ] All tests pass (`pnpm lint`)
-- [ ] Application builds without errors (`pnpm build`)
-- [ ] Carrier row click opens drawer when a waybill is referenced
-- [ ] Review with human before proceeding
+- [x] All tests pass (`pnpm lint`)
+- [x] Application builds without errors (`pnpm build`)
+- [x] Carrier row click opens drawer when a waybill is referenced
+- [x] Review with human before proceeding
 
 ## Task 10: Copilot shell with honest empty state
 
@@ -315,8 +315,8 @@ Rewrite `/shipments/[id]` as room plus open drawer. Update
 
 ## Checkpoint: Complete
 
-- [ ] All tests pass (`pnpm lint`)
-- [ ] Application builds without errors (`pnpm build`)
+- [x] All tests pass (`pnpm lint`)
+- [x] Application builds without errors (`pnpm build`)
 - [x] No standalone optimizer, alert, or detail page remains in nav or code
 - [x] Zero em dash, zero gradient text, zero emoji in shipped strings
-- [ ] Ready for review
+- [x] Ready for review

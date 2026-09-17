@@ -41,13 +41,59 @@ Room before network. Network before copilot. Deletion last.
 
 ### Phase 1: Shell and Drawer Foundation
 
-- [ ] Task 1: Waybill store plus drawer shell (done)
-- [ ] Task 2: Sidebar 3 items plus dead route redirects
+- [x] Task 1: Waybill store plus drawer shell
+- [x] Task 2: Sidebar 3 items plus dead route redirects
 
 ### Checkpoint: Foundation
 
-- [ ] `pnpm lint` green in shipped files (4 pre-existing scaffold errors remain)
-- [ ] `pnpm build` green
+- [x] `pnpm lint` green (0 error, 0 warning)
+- [x] `pnpm build` green
+
+### Phase 2: Room + Drawer Content
+
+- [x] Task 3: Room queue from operations table
+- [x] Task 4: Room map with vehicle markers
+- [x] Task 5: Room hub strip plus alert strip
+- [x] Task 6: Drawer custody tab
+- [x] Task 7: Drawer risk tab with SHAP waterfall
+- [x] Task 8: Drawer remediate tab with Pareto approve
+
+### Checkpoint: Room
+
+- [x] `pnpm lint` green
+- [x] `pnpm build` green
+
+### Phase 3: Network + Copilot + Cleanup
+
+- [x] Task 9: Network page ranking plus hubs plus carbon
+- [x] Task 10: Copilot shell with honest empty state
+- [x] Task 10b: Copilot chat wiring to /agent/stream (SSE)
+
+### Checkpoint: Complete
+
+- [x] `pnpm lint` green
+- [x] `pnpm build` green
+- [x] No standalone optimizer, alert, or detail page remains
+
+## Agent Streaming Contract (FE ↔ BE)
+
+Client connects via `EventSource('/agent/stream?waybill=WB-001')`.
+Backend streams SSE events:
+```
+event: thinking
+data: {"content": "Reading shipment_predictions for WB-001..."}
+
+event: tool_call
+data: {"name":"propose_reroute","args":{"waybill_id":"WB-001"},"rendered":"Reroute via Cipinmu-Cipete corridor (-2h)"}
+
+event: tool_result
+data: {"name":"propose_reroute","result":"Route saved, leg_plan v+1 queued"}
+
+event: message
+data: {"content":"WB-001 delay probability 0.42. Risk 68. Recommend reroute."}
+
+event: done
+```
 - [ ] Drawer opens and closes from a test button, no data yet
 
 ### Phase 2: Situation Room

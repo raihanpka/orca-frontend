@@ -3,6 +3,7 @@
 import useSWR from "swr"
 
 import { apiFetch, type PredictionDetail } from "@/lib/api"
+import { featureLabel } from "@/components/shipments/shipment-labels"
 
 export function RiskTab({ id }: { id: string }) {
   // SHAP waterfall fetched on first tab open only, cached while open.
@@ -51,10 +52,13 @@ export function RiskTab({ id }: { id: string }) {
       <ol className="space-y-2">
         {ranked.map((c) => (
           <li key={c.feature}>
-            <div className="flex items-center justify-between text-sm">
-              <span className="font-medium">{c.feature}</span>
-              <span className="font-mono tabular-nums">{c.contribution >= 0 ? "+" : ""}{c.contribution.toFixed(4)}</span>
+            <div className="flex items-center justify-between gap-2 text-sm">
+              <span className="font-medium truncate">{c.display_name ?? featureLabel(c.feature)}</span>
+              <span className="font-mono tabular-nums shrink-0">{c.contribution >= 0 ? "+" : ""}{c.contribution.toFixed(4)}</span>
             </div>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {typeof c.value === "number" ? c.value.toFixed(3) : String(c.value)}
+            </p>
             <div className="mt-1 h-2 bg-muted rounded">
               <div
                 className="h-2 rounded bg-primary"
