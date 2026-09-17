@@ -9,8 +9,8 @@ import { RoomMap } from "@/components/waybill/room-map"
 import { SituationCharts } from "@/components/waybill/charts"
 import { useLiveStream } from "@/hooks/use-live-stream"
 
-export default function SituationRoomPage() {
-  // Room owns hub filter state, queue and map derive from it locally.
+export default function ControlTowerPage() {
+  // Control Tower owns hub filter state, queue and map derive from it locally.
   const [hubFilter, setHubFilter] = useState<string | null>(null)
 
   // Listen to live streaming SSE for real-time reactivity without browser refresh
@@ -20,9 +20,9 @@ export default function SituationRoomPage() {
     <div className="@container/main flex flex-1 flex-col gap-5 p-4 lg:p-6 min-h-screen">
       {/* Header */}
       <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold tracking-tight">Situation Room</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Control Tower</h1>
         <p className="text-sm text-muted-foreground">
-          Real-time network telemetry, risk prediction, and live fleet dispatch.
+          Real-time dispatch telemetry, predictive risk monitoring, and automated fleet orchestration.
         </p>
       </div>
 

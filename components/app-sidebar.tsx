@@ -15,9 +15,9 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
 import {
-  LayoutDashboardIcon,
-  MapIcon,
-  CommandIcon,
+  RadioIcon,
+  WarehouseIcon,
+  BotIcon,
 } from "lucide-react"
 
 const data = {
@@ -28,19 +28,19 @@ const data = {
   },
   navMain: [
     {
-      title: "Situation Room",
+      title: "Control Tower",
       url: "/",
-      icon: <LayoutDashboardIcon />,
+      icon: <RadioIcon />,
     },
     {
-      title: "Network Atlas",
+      title: "Hub Operations & Insights",
       url: "/network",
-      icon: <MapIcon />,
+      icon: <WarehouseIcon />,
     },
     {
-      title: "Ops Copilot",
+      title: "Dispatch Copilot",
       url: "/copilot",
-      icon: <CommandIcon />,
+      icon: <BotIcon />,
     },
   ],
 }

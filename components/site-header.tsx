@@ -13,10 +13,10 @@ import { NotificationCenter } from "@/components/notification-center";
 export function SiteHeader() {
   const pathname = usePathname();
 
-  let title = "Situation Room";
-  if (pathname.includes("/network")) title = "Network Atlas";
-  else if (pathname.includes("/copilot")) title = "Ops Copilot";
-  else if (pathname.includes("/shipments/new")) title = "Add Shipment";
+  let title = "Control Tower";
+  if (pathname.includes("/network")) title = "Hub Operations & Insights";
+  else if (pathname.includes("/copilot")) title = "Dispatch Copilot";
+  else if (pathname.includes("/shipments/new")) title = "New Dispatch Order";
 
   return (
     <header className="flex h-(--header-height) shrink-0 items-center gap-2 border-b transition-none group-has-data-[collapsible=icon]/sidebar-wrapper:h-(--header-height)">
