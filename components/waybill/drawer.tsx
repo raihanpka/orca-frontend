@@ -13,6 +13,8 @@ import { CustodyTab } from "./custody-tab"
 import { RemediateTab } from "./remediate-tab"
 import { RiskTab } from "./risk-tab"
 
+import { resolveCarrierAndDriver, formatHubName, toTitleCase, formatStatus } from "@/lib/utils"
+
 export function WaybillDrawer() {
   // Drawer shell mounted once, tabs fetch on open only.
   const selectedId = useWaybill((s) => s.selectedId)
@@ -21,10 +23,17 @@ export function WaybillDrawer() {
 
   return (
     <Sheet open={selectedId !== null} onOpenChange={(isOpen) => { if (!isOpen) close() }}>
-      <SheetContent side="right" className="w-[480px] max-w-[480px] p-0 gap-0">
-        <SheetHeader className="p-4 border-b">
-          <SheetTitle className="font-mono text-sm">{selectedId ?? ""}</SheetTitle>
-          <SheetDescription>Waybill detail. Select a tab to inspect.</SheetDescription>
+      <SheetContent side="right" className="w-[560px] max-w-[90vw] p-0 gap-0 border-l border-border/80 shadow-2xl">
+        <SheetHeader className="p-4 border-b bg-card/60">
+          <div className="flex items-center justify-between">
+            <SheetTitle className="font-mono text-sm tracking-tight">{selectedId ?? ""}</SheetTitle>
+            <span className="rounded border bg-muted/60 px-1.5 py-0.5 font-mono text-[9px] font-bold text-muted-foreground uppercase">
+              ORCA TELEMETRY
+            </span>
+          </div>
+          <SheetDescription className="text-xs">
+            Multi-hop chain of custody, LightGBM SHAP diagnostics, and Pareto reroute.
+          </SheetDescription>
         </SheetHeader>
         {selectedId !== null ? <DrawerBody id={selectedId} tab={tab} onTab={setTab} /> : null}
       </SheetContent>
@@ -62,16 +71,25 @@ function DrawerBody({ id, tab, onTab }: { id: string; tab: string; onTab: (t: st
   }
 
   const openAlert = (ack?.alerts ?? []).find((a) => a.shipment_id === id && a.status === "open") ?? null
-  const courierIdentity = [header?.partner_name, header?.driver_name, header?.vehicle_plate].filter(Boolean).join(" • ")
+  const { partnerName, driverName } = header
+    ? resolveCarrierAndDriver({
+        external_id: header.external_id,
+        partner_name: header.partner_name,
+        driver_name: header.driver_name,
+        vehicle_plate: header.vehicle_plate,
+        id: header.id,
+      })
+    : { partnerName: "Fleet Logistics", driverName: "Assigned Driver" }
+  const courierIdentity = [partnerName, driverName, header?.vehicle_plate].filter(Boolean).join(" • ")
 
   return (
     <div className="flex flex-1 flex-col min-h-0">
-      <div className="flex flex-col gap-2 p-4 border-b">
+      <div className="flex flex-col gap-2 p-4 border-b bg-card">
         <div className="flex items-center justify-between gap-2">
           <div className="space-y-0.5">
             <div className="font-mono text-sm font-semibold">{header?.external_id ?? id}</div>
             <div className="text-xs text-muted-foreground">
-              {header?.package_weight_display ?? "1.2 kg"} • Status: <span className="font-mono text-foreground">{header?.status ?? "active"}</span>
+              {header?.package_weight_display ?? "1.2 kg"} • Status: <span className="font-medium text-foreground">{formatStatus(header?.status ?? "active")}</span>
             </div>
           </div>
           <div className="flex items-center gap-1.5">
@@ -79,7 +97,7 @@ function DrawerBody({ id, tab, onTab }: { id: string; tab: string; onTab: (t: st
               size="sm"
               variant="outline"
               onClick={() => {
-                const text = encodeURIComponent(`ORCA Logistics Alert: Operational notice for waybill ${header?.external_id ?? id}. Assigned driver: ${header?.driver_name ?? "Courier"}. Status: ${header?.status ?? "active"}.`)
+                const text = encodeURIComponent(`ORCA Logistics Alert: Operational notice for waybill ${header?.external_id ?? id}. Assigned driver: ${driverName}. Status: ${formatStatus(header?.status ?? "active")}.`)
                 window.open(`https://wa.me/?text=${text}`, "_blank")
               }}
             >
@@ -99,7 +117,7 @@ function DrawerBody({ id, tab, onTab }: { id: string; tab: string; onTab: (t: st
               <div>
                 <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Courier & Vehicle</span>
                 <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                  <span className="font-medium text-foreground">{courierIdentity || "Assigned Driver"}</span>
+                  <span className="font-medium text-foreground">{courierIdentity}</span>
                   {header?.courier_role ? (
                     <span className="inline-flex items-center rounded border px-1 py-0 text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
                       {header.courier_role === "FIRST_MILE" ? "Pick-Up" : header.courier_role === "LINEHAUL" ? "Linehaul" : "Last-Mile"}
@@ -114,7 +132,7 @@ function DrawerBody({ id, tab, onTab }: { id: string; tab: string; onTab: (t: st
               </div>
               <div>
                 <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Assigned Route</span>
-                <span className="font-medium text-foreground">{header?.route_summary ?? `${header?.origin_hub_id} ➔ ${header?.destination_zone}`}</span>
+                <span className="font-medium text-foreground">{header?.route_summary ? toTitleCase(header.route_summary) : `${formatHubName(header?.origin_hub_id)} ➔ ${toTitleCase(header?.destination_zone)}`}</span>
               </div>
             </div>
 

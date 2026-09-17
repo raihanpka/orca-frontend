@@ -8,8 +8,9 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { apiFetch, type ActiveShipmentsResponse, type Shipment } from "@/lib/api"
-import { formatDateTime, formatHubName, formatNumber, formatStatus, formatVehicleType, toTitleCase } from "@/lib/utils"
+import { formatDateTime, formatHubName, formatNumber, formatStatus, formatVehicleType, resolveCarrierAndDriver, toTitleCase } from "@/lib/utils"
 import { useWaybill } from "@/store/waybill"
+import { ChevronRightIcon } from "lucide-react"
 
 const pollInterval = Number(process.env.NEXT_PUBLIC_POLL_INTERVAL_MS ?? 15000)
 
@@ -33,8 +34,7 @@ const ShipmentRow = memo(function ShipmentRow({ shipment }: { shipment: Shipment
   // One row reconciles per poll tick, stable key from shipment.id.
   const open = useWaybill((s) => s.open)
   const batchCount = shipment.courier_batch_size ?? 1
-  const partnerName = shipment.partner_name ? toTitleCase(shipment.partner_name) : null
-  const driverName = shipment.driver_name ? toTitleCase(shipment.driver_name) : null
+  const { partnerName, driverName } = resolveCarrierAndDriver(shipment)
   const partnerAndDriver = [partnerName, driverName].filter(Boolean).join(" • ")
   const vehicleTypeFormatted = formatVehicleType(shipment.vehicle_type)
   const vehicleDesc = [shipment.vehicle_plate, vehicleTypeFormatted].filter(Boolean).join(" / ")
@@ -50,14 +50,17 @@ const ShipmentRow = memo(function ShipmentRow({ shipment }: { shipment: Shipment
     : `${formatHubName(shipment.origin_hub_id)} ➔ ${toTitleCase(shipment.destination_zone)}`
 
   return (
-    <TableRow className="hover:bg-muted/40 transition-colors">
+    <TableRow
+      className="hover:bg-muted/40 transition-colors cursor-pointer"
+      onClick={() => open(shipment.id)}
+    >
       <TableCell className="space-y-0.5">
         <div className="font-mono text-xs font-semibold">{shipment.external_id ?? shipment.id.slice(0, 8)}</div>
         <div className="text-[11px] text-muted-foreground">{shipment.package_weight_display ?? "1.2 kg"}</div>
       </TableCell>
       <TableCell className="space-y-0.5">
         <div className="flex items-center gap-1.5 text-xs font-medium">
-          <span>{partnerAndDriver || "Fleet Driver"}</span>
+          <span>{partnerAndDriver}</span>
           <span className="inline-flex items-center rounded border px-1 py-0 text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
             {roleBadge}
           </span>
@@ -73,16 +76,26 @@ const ShipmentRow = memo(function ShipmentRow({ shipment }: { shipment: Shipment
         <div className="text-xs font-medium">
           {routeFormatted}
         </div>
-        <button
-          type="button"
-          className="text-left text-[11px] text-muted-foreground underline-offset-4 hover:underline"
-          onClick={() => open(shipment.id)}
-        >
+        <div className="text-[11px] text-muted-foreground">
           {formatDateTime(shipment.dispatched_at)} to {formatDateTime(shipment.sla_deadline)}
-        </button>
+        </div>
       </TableCell>
       <TableCell><RiskBadge score={shipment.sla_risk_score} /></TableCell>
       <TableCell className="font-medium text-xs text-muted-foreground">{formatStatus(shipment.status)}</TableCell>
+      <TableCell className="text-right pr-4">
+        <Button
+          size="xs"
+          variant="ghost"
+          className="h-7 text-xs gap-1 text-muted-foreground hover:text-foreground"
+          onClick={(e) => {
+            e.stopPropagation()
+            open(shipment.id)
+          }}
+        >
+          <span>Detail</span>
+          <ChevronRightIcon className="h-3.5 w-3.5" />
+        </Button>
+      </TableCell>
     </TableRow>
   )
 })
@@ -225,7 +238,8 @@ export function RiskQueue({
                 <TableHead>Courier & Vehicle</TableHead>
                 <TableHead>Route & Schedule</TableHead>
                 <TableHead>Risk</TableHead>
-                <TableHead className="pr-4">Status</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-right pr-4">Action</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

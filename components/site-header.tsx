@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Settings2Icon } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { SettingsDialog } from "@/components/settings-dialog";
@@ -35,9 +35,9 @@ export function SiteHeader() {
               Settings
             </Button>
           </SettingsDialog>
-          <Button size="sm" nativeButton={false} render={<Link href="/shipments/new" />}>
+          <Link href="/shipments/new" className={buttonVariants({ size: "sm" })}>
             New shipment
-          </Button>
+          </Link>
         </div>
       </div>
     </header>

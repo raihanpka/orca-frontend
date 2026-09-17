@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { AppSidebar } from "@/components/app-sidebar";
 import { SiteHeader } from "@/components/site-header";
 import { WaybillDrawer } from "@/components/waybill/drawer";
+import { FloatingCopilot } from "@/components/floating-copilot";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import "./globals.css";
@@ -44,6 +45,7 @@ export default function RootLayout({
               <main className="flex flex-1 flex-col">{children}</main>
             </SidebarInset>
             <WaybillDrawer />
+            <FloatingCopilot />
           </SidebarProvider>
         </TooltipProvider>
         <Toaster />

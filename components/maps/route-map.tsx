@@ -55,8 +55,8 @@ export function RouteMap({points, routeLine, className, focusPoint, onMarkerClic
           className="absolute inset-0 h-full w-full z-0"
         >
           <TileLayer
-            attribution='&copy; <a href="https://carto.com/attributions">CARTO</a>'
-            url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
           <FitRouteBounds coordinates={finalLine || extractedLine} focusPoint={focusPoint} />
           {finalLine && finalLine.length > 1 ? (
