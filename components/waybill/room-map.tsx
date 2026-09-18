@@ -4,8 +4,9 @@ import dynamic from "next/dynamic"
 import { useMemo, useSyncExternalStore } from "react"
 import useSWR from "swr"
 
-import { apiFetch, type ActiveShipmentsResponse } from "@/lib/api"
+import { apiFetch, type ActiveShipmentsResponse, type ShipmentDetail } from "@/lib/api"
 import { useWaybill } from "@/store/waybill"
+import { resolveCarrierAndDriver } from "@/lib/utils"
 
 const RouteMap = dynamic(
   () => import("@/components/maps/route-map").then((mod) => mod.RouteMap),
@@ -28,8 +29,9 @@ function getServerSnapshot() {
 }
 
 export function RoomMap({ hubFilter }: { hubFilter: string | null }) {
-  // Fleet map: hub anchors from GET /hubs plus up to 50 active markers.
+  // Control Tower Map: clusters shipments by Driver/Vehicle so ONE driver = ONE marker.
   const open = useWaybill((s) => s.open)
+  const selectedId = useWaybill((s) => s.selectedId)
   const nowMs = useSyncExternalStore(subscribeToTime, getTimeSnapshot, getServerSnapshot)
 
   const { data } = useSWR<ActiveShipmentsResponse>(
@@ -41,55 +43,104 @@ export function RoomMap({ hubFilter }: { hubFilter: string | null }) {
       dedupingInterval: 10000,
     }
   )
+
   const { data: hubs } = useSWR<{ hubs: HubPoint[] }>(
     "/hubs/",
     apiFetch,
     { revalidateOnFocus: false, dedupingInterval: 60000 }
   )
 
+  const { data: selectedShipment } = useSWR<ShipmentDetail>(
+    selectedId ? `/shipments/${selectedId}` : null,
+    apiFetch,
+    { revalidateOnFocus: false, dedupingInterval: 10000 }
+  )
+
+  // Group shipments by driver/vehicle run: ONE vehicle marker per driver
   const points = useMemo(() => {
     const rows = data?.shipments ?? []
     const filtered = hubFilter ? rows.filter((r) => r.origin_hub_id === hubFilter) : rows
     const hubById = new Map((hubs?.hubs ?? []).map((h) => [h.id, h]))
 
-    return filtered.slice(0, 50).map((s, i) => {
-      const hub = hubById.get(s.origin_hub_id)
+    // Driver grouping logic: group by driver_id or driver_name or vehicle_plate
+    const driverMap = new Map<string, typeof rows>()
+    for (const s of filtered) {
+      const key = s.driver_id || s.driver_name || s.vehicle_plate || s.id
+      if (!driverMap.has(key)) {
+        driverMap.set(key, [])
+      }
+      driverMap.get(key)!.push(s)
+    }
+
+    return Array.from(driverMap.entries()).map(([, shipments], driverIdx) => {
+      // Sort shipments by highest SLA risk first
+      const sorted = [...shipments].sort((a, b) => (b.sla_risk_score ?? 0) - (a.sla_risk_score ?? 0))
+      const primary = sorted[0]
+      const highestRisk = primary.sla_risk_score ?? 0
+      const batchCount = Math.max(shipments.length, primary.courier_batch_size ?? shipments.length)
+
+      const hub = hubById.get(primary.origin_hub_id)
       const hubLat = hub ? hub.lat : -6.1754
       const hubLng = hub ? hub.lng : 106.8272
 
-      // Destination coordinates from customer or fallback offset
-      const destLat = s.customer_lat ?? (hubLat + ((i % 7) - 3) * 0.04)
-      const destLng = s.customer_lng ?? (hubLng + ((i % 5) - 2) * 0.04)
+      // Destination coordinates from primary customer or deterministic offset per driver
+      const destLat = primary.customer_lat ?? (hubLat + ((driverIdx % 7) - 3) * 0.04)
+      const destLng = primary.customer_lng ?? (hubLng + ((driverIdx % 5) - 2) * 0.04)
 
-      // Calculate courier progress along transit leg from dispatched_at and sla_deadline
+      // Calculate courier progress along transit leg
       let progress = 0.5
-      if (s.dispatched_at && s.sla_deadline) {
-        const startMs = new Date(s.dispatched_at).getTime()
-        const endMs = new Date(s.sla_deadline).getTime()
+      if (primary.dispatched_at && primary.sla_deadline) {
+        const startMs = new Date(primary.dispatched_at).getTime()
+        const endMs = new Date(primary.sla_deadline).getTime()
         if (endMs > startMs) {
           progress = Math.min(Math.max((nowMs - startMs) / (endMs - startMs), 0.05), 0.95)
         }
       } else {
-        // Deterministic pseudo-progress spread across active fleet
-        progress = ((i * 17 + 23) % 80 + 10) / 100
+        progress = ((driverIdx * 23 + 19) % 80 + 10) / 100
       }
 
-      // Linear interpolation between origin hub and delivery destination
+      // Single vehicle coordinate for the driver
       const courierLat = hubLat + progress * (destLat - hubLat)
       const courierLng = hubLng + progress * (destLng - hubLng)
 
-      const batchCount = s.courier_batch_size ?? 1
-      const courierText = s.driver_name ? `${s.driver_name} (${batchCount})` : `${batchCount} pkgs`
+      const tone: "high" | "medium" | "low" =
+        highestRisk >= 70 ? "high" : highestRisk >= 35 ? "medium" : "low"
+
+      const resolved = resolveCarrierAndDriver(primary)
+      const driverLabel = resolved.driverName || "Fleet Driver"
+      const partnerLabel = resolved.partnerName || "ORCA Fleet"
+      const plateLabel = primary.vehicle_plate ? ` • ${primary.vehicle_plate}` : ""
+
       return {
-        label: `${s.external_id ?? s.id.slice(0, 8)} • ${courierText}`,
+        label: `${driverLabel} (${partnerLabel}) • ${batchCount} pkgs${plateLabel}`,
         coordinates: [courierLng, courierLat] as [number, number],
-        tone: ((s.sla_risk_score ?? 0) >= 70 ? "high" : "low") as "high" | "low",
-        id: s.id,
-        vehicleType: s.vehicle_type,
+        tone,
+        id: primary.id,
+        vehicleType: primary.vehicle_type,
         batchCount,
       }
     })
   }, [data, hubs, hubFilter, nowMs])
+
+  // Active route polyline if a shipment is selected
+  const activeRouteLine = useMemo<[number, number][] | undefined>(() => {
+    if (!selectedShipment || !hubs?.hubs) return undefined
+    const hub = hubs.hubs.find((h) => h.id === selectedShipment.origin_hub_id)
+    if (!hub) return undefined
+
+    const hubCoord: [number, number] = [hub.lng, hub.lat]
+    const destCoord: [number, number] = [
+      selectedShipment.customer_lng ?? (hub.lng + 0.05),
+      selectedShipment.customer_lat ?? (hub.lat - 0.04),
+    ]
+
+    // Find driver marker location if available
+    const marker = points.find((p) => p.id === selectedShipment.id)
+    if (marker) {
+      return [hubCoord, marker.coordinates, destCoord]
+    }
+    return [hubCoord, destCoord]
+  }, [selectedShipment, hubs, points])
 
   const focusPoint = useMemo(() => {
     if (!hubFilter || !hubs?.hubs) return null
@@ -100,6 +151,7 @@ export function RoomMap({ hubFilter }: { hubFilter: string | null }) {
   return (
     <RouteMap
       points={points}
+      routeLine={activeRouteLine}
       focusPoint={focusPoint}
       className="h-[360px] lg:h-[400px] w-full rounded-xl border border-border/80 shadow-xs"
       onMarkerClick={open}
