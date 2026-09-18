@@ -65,6 +65,73 @@ interface ProfileConfig {
   waypoints: string[]
 }
 
+// Calculate realistic GLEC Framework 3.0 carbon emission and fuel spend based on shipment attributes and profile.
+function computeRealisticMetrics(
+  vehicleType = "van_diesel",
+  loadWeightKg = 25,
+  baseDistanceKm = 18.6,
+  profile: "balanced" | "fastest" | "eco_saver" = "balanced"
+) {
+  const emissionFactors: Record<string, number> = {
+    motorcycle_petrol: 0.052,
+    scooter_electric: 0.018,
+    van_diesel: 0.245,
+    truck_lt35t: 0.38,
+    cargo_bike: 0.005,
+  }
+  const baseFactor = emissionFactors[vehicleType] ?? 0.16
+
+  let distanceMultiplier = 1.0
+  let fuelMultiplier = 1.0
+  let tollFeeIdr = 0
+  let baseSpeedKmh = 28
+  let riskPct = 12
+
+  if (profile === "fastest") {
+    distanceMultiplier = 1.16
+    fuelMultiplier = 1.08
+    tollFeeIdr = 11000
+    baseSpeedKmh = 50
+    riskPct = 4
+  } else if (profile === "eco_saver") {
+    distanceMultiplier = 0.94
+    fuelMultiplier = 0.88
+    tollFeeIdr = 0
+    baseSpeedKmh = 27
+    riskPct = 22
+  } else {
+    distanceMultiplier = 1.0
+    fuelMultiplier = 1.0
+    tollFeeIdr = 0
+    baseSpeedKmh = 32
+    riskPct = 10
+  }
+
+  const distanceKm = Number((baseDistanceKm * distanceMultiplier).toFixed(1))
+  const weightFactor = 1 + (Math.min(loadWeightKg, 500) / 1000) * 0.15
+  const co2Kg = Number((distanceKm * baseFactor * fuelMultiplier * weightFactor).toFixed(2))
+  const timeMin = Math.round((distanceKm / baseSpeedKmh) * 60)
+
+  const fuelCostPerKm: Record<string, number> = {
+    motorcycle_petrol: 320,
+    scooter_electric: 85,
+    van_diesel: 1350,
+    truck_lt35t: 2100,
+    cargo_bike: 0,
+  }
+  const baseCostPerKm = fuelCostPerKm[vehicleType] ?? 950
+  const fuelCostIdr = Math.round(distanceKm * baseCostPerKm * fuelMultiplier) + tollFeeIdr
+
+  return {
+    distanceKm,
+    timeMin,
+    fuelCostIdr,
+    co2Kg,
+    riskPct,
+  }
+}
+
+// Render interactive remediation panel with NSGA-II candidate profiles and dry-run simulator.
 export function RemediateTab({ id }: { id: string }) {
   const [selectedProfile, setSelectedProfile] = useState<string>("balanced")
   const [isSimulating, setIsSimulating] = useState(false)
@@ -126,51 +193,87 @@ export function RemediateTab({ id }: { id: string }) {
     ]
   }, [selectedProfile, originLat, originLng, destLat, destLng])
 
-  // Defined Pareto profiles with NSGA-II multi-objective tradeoffs
-  const profiles: Record<string, ProfileConfig> = useMemo(() => ({
-    balanced: {
-      id: "balanced",
-      title: "Balanced Pareto",
-      badge: "AI Recommended",
-      badgeColor: "bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800",
-      timeMin: 38,
-      timeDeltaMin: -18,
-      distanceKm: 18.6,
-      fuelCostIdr: 42000,
-      co2Kg: 1.85,
-      riskPct: 14,
-      description: "NSGA-II multi-objective balance across SLA arrival, fuel spend, and GLEC carbon footprint.",
-      waypoints: [originName, "Flyover Summarecon Toll Gate", "Jalan Raya Cakung Corridor", destName],
-    },
-    fastest: {
-      id: "fastest",
-      title: "Fastest SLA Priority",
-      badge: "Emergency Bypass",
-      badgeColor: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800",
-      timeMin: 29,
-      timeDeltaMin: -27,
-      distanceKm: 22.4,
-      fuelCostIdr: 58000,
-      co2Kg: 2.45,
-      riskPct: 5,
-      description: "Direct elevated tollway priority to eliminate SLA breach probability at higher fuel burn.",
-      waypoints: [originName, "Jakarta-Cikampek Elevated Toll", "Outer Ring Road Ramp 3", destName],
-    },
-    eco_saver: {
-      id: "eco_saver",
-      title: "Eco-Saver Green Flow",
-      badge: "GLEC Scope 3 Best",
-      badgeColor: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800",
-      timeMin: 46,
-      timeDeltaMin: -10,
-      distanceKm: 16.8,
-      fuelCostIdr: 31000,
-      co2Kg: 1.15,
-      riskPct: 24,
-      description: "Minimal stop-start congestion path optimized for low fuel combustion and carbon reduction.",
-      waypoints: [originName, "Marunda Access Expressway", "Logistics Arterial Bypasses", destName],
-    },
-  }), [originName, destName])
+  // Fetch real OSRM road geometry for baseline and candidate alternative
+  const { data: baselineRouting } = useSWR<{ coordinates: [number, number][] }>(
+    originLat && destLat ? `/api/routing?origin=${originLat},${originLng}&destination=${destLat},${destLng}` : null,
+    apiFetch,
+    { revalidateOnFocus: false, dedupingInterval: 60000 }
+  )
+
+  const candidateWaypointsParam = useMemo(() => {
+    if (selectedProfile === "fastest") {
+      return `${(originLat - 0.01).toFixed(6)},${(originLng - 0.03).toFixed(6)};${(destLat + 0.01).toFixed(6)},${(destLng - 0.02).toFixed(6)}`
+    }
+    if (selectedProfile === "eco_saver") {
+      return `${(originLat + 0.015).toFixed(6)},${(originLng - 0.02).toFixed(6)};${(destLat + 0.02).toFixed(6)},${(destLng - 0.01).toFixed(6)}`
+    }
+    return `${(originLat - 0.015).toFixed(6)},${(originLng - 0.02).toFixed(6)};${(destLat + 0.01).toFixed(6)},${(destLng - 0.015).toFixed(6)}`
+  }, [selectedProfile, originLat, originLng, destLat, destLng])
+
+  const { data: candidateRouting } = useSWR<{ coordinates: [number, number][] }>(
+    originLat && destLat ? `/api/routing?origin=${originLat},${originLng}&destination=${destLat},${destLng}&waypoints=${candidateWaypointsParam}` : null,
+    apiFetch,
+    { revalidateOnFocus: false, dedupingInterval: 60000 }
+  )
+
+  const activeBaselineCoords = baselineRouting?.coordinates?.length ? baselineRouting.coordinates : baselineCoords
+  const activeCandidateCoords = candidateRouting?.coordinates?.length ? candidateRouting.coordinates : candidateCoords
+
+  // Defined Pareto profiles with NSGA-II multi-objective tradeoffs and GLEC 3.0 metrics
+  const profiles: Record<string, ProfileConfig> = useMemo(() => {
+    const vType = shipment?.vehicle_type ?? "van_diesel"
+    const loadKg = shipment?.load_weight_kg ?? 25
+    const baseDist = 18.6
+
+    const balancedMetrics = computeRealisticMetrics(vType, loadKg, baseDist, "balanced")
+    const fastestMetrics = computeRealisticMetrics(vType, loadKg, baseDist, "fastest")
+    const ecoMetrics = computeRealisticMetrics(vType, loadKg, baseDist, "eco_saver")
+
+    return {
+      balanced: {
+        id: "balanced",
+        title: "Balanced Pareto",
+        badge: "AI Recommended",
+        badgeColor: "bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800",
+        timeMin: balancedMetrics.timeMin,
+        timeDeltaMin: -14,
+        distanceKm: balancedMetrics.distanceKm,
+        fuelCostIdr: balancedMetrics.fuelCostIdr,
+        co2Kg: balancedMetrics.co2Kg,
+        riskPct: balancedMetrics.riskPct,
+        description: "NSGA-II multi-objective balance across SLA arrival, fuel spend, and GLEC carbon footprint.",
+        waypoints: [originName, "Flyover Summarecon Toll Gate", "Jalan Raya Cakung Corridor", destName],
+      },
+      fastest: {
+        id: "fastest",
+        title: "Fastest SLA Priority",
+        badge: "Emergency Bypass",
+        badgeColor: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800",
+        timeMin: fastestMetrics.timeMin,
+        timeDeltaMin: -24,
+        distanceKm: fastestMetrics.distanceKm,
+        fuelCostIdr: fastestMetrics.fuelCostIdr,
+        co2Kg: fastestMetrics.co2Kg,
+        riskPct: fastestMetrics.riskPct,
+        description: "Direct elevated tollway priority to eliminate SLA breach probability at slightly higher fuel burn.",
+        waypoints: [originName, "Jakarta-Cikampek Elevated Toll", "Outer Ring Road Ramp 3", destName],
+      },
+      eco_saver: {
+        id: "eco_saver",
+        title: "Eco-Saver Green Flow",
+        badge: "GLEC Scope 3 Best",
+        badgeColor: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800",
+        timeMin: ecoMetrics.timeMin,
+        timeDeltaMin: -8,
+        distanceKm: ecoMetrics.distanceKm,
+        fuelCostIdr: ecoMetrics.fuelCostIdr,
+        co2Kg: ecoMetrics.co2Kg,
+        riskPct: ecoMetrics.riskPct,
+        description: "Minimal stop-start congestion path optimized for low fuel combustion and carbon reduction.",
+        waypoints: [originName, "Marunda Access Expressway", "Logistics Arterial Bypasses", destName],
+      },
+    }
+  }, [shipment, originName, destName])
 
   const activeProfile = profiles[selectedProfile] || profiles.balanced
 
@@ -201,6 +304,7 @@ export function RemediateTab({ id }: { id: string }) {
     }, 450)
   }
 
+  // Dispatch chosen Pareto route remediation job to optimizer backend.
   async function approveRemediation() {
     if (!shipment) return
     setApproving(true)
@@ -380,20 +484,10 @@ export function RemediateTab({ id }: { id: string }) {
           <div className="flex items-center gap-2 shrink-0">
             <Button
               size="sm"
-              variant="outline"
-              className="h-7 text-xs gap-1 border-indigo-200 dark:border-indigo-800 bg-background"
+              className="h-7 text-xs gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-medium shadow-xs"
               onClick={() => setIsMapModalOpen(true)}
             >
-              <CompassIcon className="h-3.5 w-3.5 text-indigo-500" /> Map Simulator
-            </Button>
-            <Button
-              size="sm"
-              className="h-7 text-xs gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-medium shadow-2xs"
-              disabled={isSimulating}
-              onClick={runDryRunSimulation}
-            >
-              <PlayIcon className={`h-3 w-3 ${isSimulating ? "animate-spin" : "fill-current"}`} />
-              {isSimulating ? "Simulating..." : "Test Dry-Run"}
+              <CompassIcon className="h-3.5 w-3.5" /> Map Simulator
             </Button>
           </div>
         </div>
@@ -446,9 +540,10 @@ export function RemediateTab({ id }: { id: string }) {
             </strong>
           </div>
           <div className="flex items-center justify-between text-muted-foreground">
-            <span>Carbon Abatement (GLEC 3.0):</span>
-            <strong className="text-emerald-600 font-mono font-bold">
-              -{(0.65).toFixed(2)} kg CO2e
+            <span>Carbon Variance vs Baseline (GLEC 3.0):</span>
+            <strong className={`font-mono font-bold ${activeProfile.co2Kg <= profiles.balanced.co2Kg ? "text-emerald-600" : "text-amber-600"}`}>
+              {activeProfile.co2Kg <= profiles.balanced.co2Kg ? "-" : "+"}
+              {Math.abs(activeProfile.co2Kg - profiles.balanced.co2Kg).toFixed(2)} kg CO2e
             </strong>
           </div>
         </div>
@@ -520,8 +615,8 @@ export function RemediateTab({ id }: { id: string }) {
           {/* Simulation Map */}
           <div className="flex-1 min-h-0 relative">
             <SimulationMap
-              baselinePath={baselineCoords}
-              candidatePath={candidateCoords}
+              baselinePath={activeBaselineCoords}
+              candidatePath={activeCandidateCoords}
               points={mapWaypoints}
               progressPct={simulationProgress}
               profileColor={selectedProfile === "fastest" ? "#d97706" : selectedProfile === "eco_saver" ? "#059669" : "#4f46e5"}

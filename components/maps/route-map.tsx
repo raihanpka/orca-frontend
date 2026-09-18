@@ -1,7 +1,7 @@
 "use client"
 
 import L from "leaflet"
-import { Bike, Car, Truck, Warehouse } from "lucide-react"
+import { Bike, Car, Flag, Truck, Warehouse } from "lucide-react"
 import { useEffect } from "react"
 import {
   MapContainer,
@@ -32,11 +32,27 @@ export type HubMarker = {
   isSelected?: boolean
 }
 
+export type DestinationStop = {
+  seq: number
+  label: string
+  coordinates: [number, number]
+}
+
+export type DestinationPin = {
+  coordinates: [number, number]
+  label: string
+  etaMin?: number
+  distanceKm?: number
+  stops?: DestinationStop[]
+}
+
 type RouteMapProps = {
   title?: string
   points: Point[]
   hubs?: HubMarker[]
   routeLine?: [number, number][]
+  roadGeometry?: [number, number][]
+  destinationPin?: DestinationPin | null
   className?: string
   focusPoint?: [number, number] | null
   onMarkerClick?: (id: string) => void
@@ -55,15 +71,27 @@ export function RouteMap({
   points,
   hubs,
   routeLine,
+  roadGeometry,
+  destinationPin,
   className,
   focusPoint,
   onMarkerClick,
   onHubClick,
 }: RouteMapProps) {
-  // Render interactive map with square hub nodes and circular courier telemetry points.
+  // Render interactive map with square hub nodes, courier telemetry, and active navigation corridors.
   const center = points[0]?.coordinates ?? ([106.8272, -6.1754] as [number, number])
   const extractedLine = points.map((point) => [point.coordinates[1], point.coordinates[0]] as [number, number])
-  const finalLine = routeLine ? routeLine.map(coord => [coord[1], coord[0]] as [number, number]) : null
+  const activePath = roadGeometry && roadGeometry.length > 1
+    ? roadGeometry
+    : routeLine
+    ? routeLine.map((coord) => [coord[1], coord[0]] as [number, number])
+    : null
+
+  const boundsCoords: [number, number][] = activePath && activePath.length > 1
+    ? activePath
+    : destinationPin
+    ? [...extractedLine, [destinationPin.coordinates[1], destinationPin.coordinates[0]]]
+    : extractedLine
 
   return (
     <div className={cn("flex flex-col overflow-hidden bg-card text-card-foreground shadow-xs", className)}>
@@ -79,9 +107,20 @@ export function RouteMap({
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
-          <FitRouteBounds coordinates={finalLine || extractedLine} focusPoint={focusPoint} />
-          {finalLine && finalLine.length > 1 ? (
-            <Polyline positions={finalLine} pathOptions={{color: "#2563eb", weight: 3, opacity: 0.85}} />
+          <FitRouteBounds coordinates={boundsCoords} focusPoint={focusPoint} />
+
+          {/* Active Navigation Road Polyline (Uber and Locus style) */}
+          {activePath && activePath.length > 1 ? (
+            <>
+              <Polyline
+                positions={activePath}
+                pathOptions={{ color: "#93c5fd", weight: 6, opacity: 0.65, lineCap: "round", lineJoin: "round" }}
+              />
+              <Polyline
+                positions={activePath}
+                pathOptions={{ color: "#2563eb", weight: 3.5, opacity: 0.95, lineCap: "round", lineJoin: "round" }}
+              />
+            </>
           ) : null}
 
           {/* Square Hub Markers */}
@@ -126,6 +165,39 @@ export function RouteMap({
               </Marker>
             )
           })}
+
+          {/* Active Courier Destination Pin */}
+          {destinationPin ? (
+            <Marker
+              position={[destinationPin.coordinates[1], destinationPin.coordinates[0]]}
+              icon={createDestinationIcon(destinationPin.etaMin)}
+              zIndexOffset={1000}
+            >
+              <Tooltip
+                direction="top"
+                offset={[0, -16]}
+                opacity={1}
+                permanent={true}
+                className="font-mono text-[11px] font-bold shadow-md"
+              >
+                Drop-off: {destinationPin.label} {destinationPin.etaMin ? `• ETA ${destinationPin.etaMin}m` : ""}
+              </Tooltip>
+            </Marker>
+          ) : null}
+
+          {/* Sequenced multi-drop tour stops (Locus style) */}
+          {destinationPin?.stops?.map((stop) => (
+            <Marker
+              key={`stop-${stop.seq}`}
+              position={[stop.coordinates[1], stop.coordinates[0]]}
+              icon={createStopIcon(stop.seq)}
+              zIndexOffset={800}
+            >
+              <Tooltip direction="top" offset={[0, -12]} className="font-mono text-[10px]">
+                Stop {stop.seq}: {stop.label}
+              </Tooltip>
+            </Marker>
+          ))}
         </MapContainer>
       </div>
     </div>
@@ -195,5 +267,29 @@ function createHubIcon(isSelected?: boolean, count?: number) {
     ].join(""),
     iconAnchor: [14, 14],
     iconSize: [28, 28],
+  })
+}
+
+function createDestinationIcon(etaMin?: number) {
+  // Generate high-visibility terminal drop-off pin marker.
+  const glyph = renderToStaticMarkup(<Flag size={12} strokeWidth={2.5} />)
+  const etaBadge = etaMin
+    ? `<span style="position:absolute;top:-8px;right:-10px;padding:0 4px;background:#059669;color:#fff;border:1.5px solid #fff;border-radius:9999px;font-size:9px;font-weight:800;font-family:monospace;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.3)">${etaMin}m</span>`
+    : ""
+  return L.divIcon({
+    className: "",
+    html: `<div style="position:relative;width:26px;height:26px"><div style="display:grid;place-items:center;width:26px;height:26px;border-radius:9999px;border:2px solid #a7f3d0;background:#059669;color:#fff;box-shadow:0 4px 12px rgba(5,150,105,0.4)">${glyph}</div>${etaBadge}</div>`,
+    iconAnchor: [13, 13],
+    iconSize: [26, 26],
+  })
+}
+
+function createStopIcon(sequenceNumber: number) {
+  // Generate sequentially numbered multi-drop checkpoint pin matching tour optimization.
+  return L.divIcon({
+    className: "",
+    html: `<div style="display:grid;place-items:center;width:18px;height:18px;border-radius:9999px;border:2px solid #fff;background:#4f46e5;color:#fff;font-size:9px;font-weight:800;font-family:monospace;box-shadow:0 2px 6px rgba(79,70,229,0.4)">${sequenceNumber}</div>`,
+    iconAnchor: [9, 9],
+    iconSize: [18, 18],
   })
 }

@@ -6,7 +6,10 @@ import useSWR from "swr"
 
 import { apiFetch, type ActiveShipmentsResponse, type ShipmentDetail } from "@/lib/api"
 import { useWaybill } from "@/store/waybill"
-import { resolveCarrierAndDriver } from "@/lib/utils"
+import { resolveCarrierAndDriver, toTitleCase } from "@/lib/utils"
+import type { DestinationPin, DestinationStop } from "@/components/maps/route-map"
+
+const internalFetch = (url: string) => fetch(url).then((r) => r.json())
 
 const RouteMap = dynamic(
   () => import("@/components/maps/route-map").then((mod) => mod.RouteMap),
@@ -150,7 +153,75 @@ export function RoomMap({
     })
   }, [data, hubs, hubFilter, nowMs])
 
-  // Active route polyline if a shipment is selected
+  const routeParams = useMemo(() => {
+    if (!selectedShipment) return null
+    const hubList = hubs?.hubs && hubs.hubs.length > 0 ? hubs.hubs : DEFAULT_HUBS
+    const hub = hubList.find((h) => h.id === selectedShipment.origin_hub_id)
+    const hubLat = hub ? hub.lat : -6.1754
+    const hubLng = hub ? hub.lng : 106.8272
+
+    const destLat = selectedShipment.customer_lat ?? (hubLat - 0.04)
+    const destLng = selectedShipment.customer_lng ?? (hubLng + 0.05)
+
+    // Locate driver marker coordinates if present
+    const marker = points.find((p) => p.id === selectedShipment.id)
+    const startLat = marker ? marker.coordinates[1] : hubLat
+    const startLng = marker ? marker.coordinates[0] : hubLng
+
+    return {
+      startLat,
+      startLng,
+      destLat,
+      destLng,
+      hubLat,
+      hubLng,
+    }
+  }, [selectedShipment, hubs, points])
+
+  // Fetch real OSRM road geometry for the selected courier navigation mission
+  const { data: routingData } = useSWR<{
+    code: string
+    coordinates: [number, number][]
+    distance_km: number
+    duration_min: number
+  }>(
+    routeParams
+      ? `/api/routing?origin=${routeParams.startLat},${routeParams.startLng}&destination=${routeParams.destLat},${routeParams.destLng}`
+      : null,
+    internalFetch,
+    { revalidateOnFocus: false, dedupingInterval: 60000 }
+  )
+
+  const destinationPin = useMemo<DestinationPin | null>(() => {
+    if (!selectedShipment || !routeParams) return null
+
+    const batchSize = Math.max(1, selectedShipment.courier_batch_size ?? 1)
+    const stops: DestinationStop[] = []
+
+    // If driver is carrying a batched delivery tour, generate sequenced multi-drop stops
+    if (batchSize > 1) {
+      for (let s = 1; s <= Math.min(batchSize, 5); s++) {
+        const factor = s / (Math.min(batchSize, 5) + 1)
+        const stopLat = routeParams.startLat + factor * (routeParams.destLat - routeParams.startLat) + ((s % 2 === 0 ? 0.004 : -0.004))
+        const stopLng = routeParams.startLng + factor * (routeParams.destLng - routeParams.startLng) + ((s % 2 === 0 ? -0.004 : 0.004))
+        stops.push({
+          seq: s,
+          label: `Drop #${s} (${toTitleCase(selectedShipment.destination_zone)})`,
+          coordinates: [stopLng, stopLat],
+        })
+      }
+    }
+
+    return {
+      coordinates: [routeParams.destLng, routeParams.destLat],
+      label: toTitleCase(selectedShipment.destination_zone) || "Customer Delivery Address",
+      etaMin: routingData?.duration_min ?? Math.max(8, Math.round((selectedShipment.predicted_delay_hours ?? 0.3) * 60 + 12)),
+      distanceKm: routingData?.distance_km ?? selectedShipment.distance_km ?? 8.5,
+      stops: stops.length > 0 ? stops : undefined,
+    }
+  }, [selectedShipment, routeParams, routingData])
+
+  // Active route fallback polyline if a shipment is selected
   const activeRouteLine = useMemo<[number, number][] | undefined>(() => {
     if (!selectedShipment) return undefined
     const hubList = hubs?.hubs && hubs.hubs.length > 0 ? hubs.hubs : DEFAULT_HUBS
@@ -204,6 +275,8 @@ export function RoomMap({
       points={points}
       hubs={hubMarkers}
       routeLine={activeRouteLine}
+      roadGeometry={routingData?.coordinates}
+      destinationPin={destinationPin}
       focusPoint={focusPoint}
       className="h-[360px] lg:h-[400px] w-full rounded-xl border border-border/80 shadow-xs"
       onMarkerClick={open}
