@@ -369,27 +369,26 @@ export function RemediateTab({ id }: { id: string }) {
       </div>
 
       {/* Interactive Dry-Run Route Simulator Card */}
-      <div className="rounded-xl border bg-card p-3.5 shadow-xs space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5">
-            <CompassIcon className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-            <span className="text-xs font-bold uppercase tracking-wider text-foreground">
+      <div className="rounded-xl border bg-card p-4 shadow-xs space-y-3">
+        <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 pb-2.5 border-b">
+          <div className="flex items-center gap-2 min-w-0">
+            <CompassIcon className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+            <span className="text-xs font-bold uppercase tracking-wider text-foreground truncate">
               Route Dry-Run Simulation
             </span>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2 shrink-0">
             <Button
               size="sm"
               variant="outline"
-              className="h-7 text-xs gap-1 border-indigo-200 dark:border-indigo-800"
+              className="h-7 text-xs gap-1 border-indigo-200 dark:border-indigo-800 bg-background"
               onClick={() => setIsMapModalOpen(true)}
             >
-              <CompassIcon className="h-3 w-3" /> Map Simulator
+              <CompassIcon className="h-3.5 w-3.5 text-indigo-500" /> Map Simulator
             </Button>
             <Button
               size="sm"
-              variant="outline"
-              className="h-7 text-xs gap-1.5 border-indigo-200 dark:border-indigo-800"
+              className="h-7 text-xs gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-medium shadow-2xs"
               disabled={isSimulating}
               onClick={runDryRunSimulation}
             >

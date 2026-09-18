@@ -189,14 +189,14 @@ export function RiskTab({ id }: { id: string }) {
 
           return (
             <div key={c.feature} className="group rounded-lg border border-transparent p-2 transition-colors hover:border-border hover:bg-muted/40">
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-1.5 truncate">
+              <div className="flex items-center justify-between gap-3 text-xs">
+                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-0">
                   {isPositive ? (
                     <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0 text-rose-500" />
                   ) : (
                     <CheckCircle2Icon className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
                   )}
-                  <span className="font-semibold text-foreground truncate">{displayName}</span>
+                  <span className="font-semibold text-foreground whitespace-normal">{displayName}</span>
                   <span className="text-[11px] text-muted-foreground shrink-0 font-normal">({formattedVal})</span>
                 </div>
                 <span
