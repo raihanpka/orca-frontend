@@ -3,13 +3,11 @@
 import { useMemo } from "react"
 import useSWR from "swr"
 import {
-  FactoryIcon,
   WarehouseIcon,
-  Building2Icon,
-  HomeIcon,
   TruckIcon,
+  MotorbikeIcon,
+  CarIcon,
   CheckCircle2Icon,
-  ClockIcon,
 } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
@@ -49,12 +47,34 @@ type CustodyResponse = {
   timeline: CustodyLeg[]
 }
 
-const ECHELON_ICONS = [
-  FactoryIcon,
-  WarehouseIcon,
-  Building2Icon,
-  HomeIcon,
-]
+// Resolve contextual vehicle or facility icon for a custody stage.
+function getLegIcon(legNo: number, legType?: string, vehicleType?: string) {
+  const t = (legType || "").toUpperCase()
+  const v = (vehicleType || "").toLowerCase()
+
+  if (legNo === 4 || t.includes("LAST_MILE") || t.includes("CUSTOMER")) {
+    if (v.includes("van") || v.includes("car")) return CarIcon
+    if (v.includes("truck")) return TruckIcon
+    return MotorbikeIcon
+  }
+
+  if (legNo === 3 || t.includes("LINEHAUL") || t.includes("TRANSFER")) {
+    if (v.includes("van")) return CarIcon
+    return TruckIcon
+  }
+
+  if (legNo === 2 || t.includes("SORT") || t.includes("STAGING") || t.includes("WAREHOUSE")) {
+    return WarehouseIcon
+  }
+
+  if (legNo === 1 || t.includes("FIRST_MILE") || t.includes("PICKUP")) {
+    if (v.includes("motorcycle") || v.includes("scooter")) return MotorbikeIcon
+    if (v.includes("van") || v.includes("car") || v.includes("pickup")) return CarIcon
+    return TruckIcon
+  }
+
+  return TruckIcon
+}
 
 // Render the multi-echelon custody chain and buffer telemetry for a waybill.
 export function CustodyTab({ id }: { id: string }) {
@@ -222,13 +242,14 @@ export function CustodyTab({ id }: { id: string }) {
         {/* Dynamic Echelon Breadcrumbs */}
         <div className="mt-3 grid grid-cols-4 gap-1 text-center text-[10px] font-medium">
           {[
-            { stage: 1, label: "Supplier", role: "First-Mile" },
-            { stage: 2, label: "Warehouse", role: "Sortation" },
-            { stage: 3, label: "Hub DC", role: "Linehaul" },
-            { stage: 4, label: "Customer", role: "Last-Mile" },
+            { stage: 1, label: "Supplier", role: "First-Mile", icon: getLegIcon(1, "FIRST_MILE", shipment?.vehicle_type) },
+            { stage: 2, label: "Warehouse", role: "Sortation", icon: WarehouseIcon },
+            { stage: 3, label: "Hub DC", role: "Linehaul", icon: TruckIcon },
+            { stage: 4, label: "Customer", role: "Last-Mile", icon: getLegIcon(4, "LAST_MILE", shipment?.vehicle_type) },
           ].map((item) => {
             const isCurrent = activeLegNo === item.stage
             const isDone = activeLegNo > item.stage
+            const ItemIcon = item.icon
             return (
               <div
                 key={item.stage}
@@ -241,7 +262,11 @@ export function CustodyTab({ id }: { id: string }) {
                 }`}
               >
                 <div className="flex items-center justify-center gap-1">
-                  {isDone ? <CheckCircle2Icon className="h-2.5 w-2.5 text-emerald-600 dark:text-emerald-400" /> : null}
+                  {isDone ? (
+                    <CheckCircle2Icon className="h-2.5 w-2.5 text-emerald-600 dark:text-emerald-400" />
+                  ) : (
+                    <ItemIcon className="h-2.5 w-2.5" />
+                  )}
                   <span className={`block text-[9px] uppercase ${isCurrent ? "text-blue-600 dark:text-blue-400 font-bold" : "text-muted-foreground"}`}>
                     Stage {item.stage}
                   </span>
@@ -256,8 +281,8 @@ export function CustodyTab({ id }: { id: string }) {
 
       {/* Custody Timeline Steps */}
       <ol className="relative space-y-3 border-l-2 border-slate-200 dark:border-slate-800 ml-3.5">
-        {timeline.map((leg, idx) => {
-          const Icon = ECHELON_ICONS[idx % ECHELON_ICONS.length]
+        {timeline.map((leg) => {
+          const StageIcon = getLegIcon(leg.leg_no, leg.leg_type, shipment?.vehicle_type)
           const isDone = leg.alighted_at !== null
           const isCurrent = !isDone && leg.boarded_at !== null
 
@@ -276,9 +301,9 @@ export function CustodyTab({ id }: { id: string }) {
                 {isDone ? (
                   <CheckCircle2Icon className="h-3.5 w-3.5" />
                 ) : isCurrent ? (
-                  <TruckIcon className="h-3.5 w-3.5 animate-pulse" />
+                  <StageIcon className="h-3.5 w-3.5 animate-pulse" />
                 ) : (
-                  <ClockIcon className="h-3 w-3" />
+                  <StageIcon className="h-3 w-3 opacity-40" />
                 )}
               </span>
 
@@ -294,7 +319,7 @@ export function CustodyTab({ id }: { id: string }) {
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Icon className="h-4 w-4 text-muted-foreground" />
+                    <StageIcon className="h-4 w-4 text-muted-foreground" />
                     <span className="text-xs font-bold text-foreground">
                       Stage {leg.leg_no}: {toTitleCase(leg.leg_type)}
                     </span>
