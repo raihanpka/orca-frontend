@@ -22,17 +22,17 @@ const RouteMap = dynamic(
 type HubPoint = { id: string; name: string; lat: number; lng: number }
 
 const DEFAULT_HUBS: HubPoint[] = [
-  { id: "hub_cakung", name: "Hub Cakung (East Jakarta)", lat: -6.1700, lng: 106.9400 },
-  { id: "hub_kebon_jeruk", name: "Hub Kebon Jeruk (West Jakarta)", lat: -6.1900, lng: 106.7700 },
-  { id: "hub_pasar_minggu", name: "Hub Pasar Minggu (South Jakarta)", lat: -6.2900, lng: 106.8400 },
-  { id: "hub_kelapa_gading", name: "Hub Kelapa Gading (North Jakarta)", lat: -6.1600, lng: 106.9100 },
-  { id: "hub_cikarang", name: "Hub Cikarang (Bekasi Regency)", lat: -6.3700, lng: 107.1600 },
-  { id: "hub_tangerang", name: "Hub Tangerang (Airport Cargo)", lat: -6.1800, lng: 106.6300 },
-  { id: "hub_bekasi", name: "Hub Bekasi (MM2100)", lat: -6.2300, lng: 106.9900 },
-  { id: "hub_bogor", name: "Hub Bogor (Sentul)", lat: -6.5900, lng: 106.7900 },
-  { id: "hub_depok", name: "Hub Depok (Cimanggis)", lat: -6.3700, lng: 106.8200 },
-  { id: "wh_marunda", name: "Warehouse Marunda (North Coast DC)", lat: -6.1100, lng: 106.9600 },
-  { id: "hub_cawang", name: "Hub Cawang (East Jakarta Sortation)", lat: -6.2483, lng: 106.8711 },
+  { id: "hub_cakung",        name: "Hub Cakung (East Jakarta)",          lat: -6.170041, lng: 106.940213 },
+  { id: "hub_kebon_jeruk",   name: "Hub Kebon Jeruk (West Jakarta)",     lat: -6.190027, lng: 106.770154 },
+  { id: "hub_pasar_minggu",  name: "Hub Pasar Minggu (South Jakarta)",   lat: -6.290034, lng: 106.840196 },
+  { id: "hub_kelapa_gading", name: "Hub Kelapa Gading (North Jakarta)",  lat: -6.160018, lng: 106.910072 },
+  { id: "hub_cikarang",      name: "Hub Cikarang (Bekasi Regency)",      lat: -6.370044, lng: 107.160182 },
+  { id: "hub_tangerang",     name: "Hub Tangerang (Airport Cargo)",      lat: -6.180039, lng: 106.630228 },
+  { id: "hub_bekasi",        name: "Hub Bekasi (MM2100)",                lat: -6.230055, lng: 106.990244 },
+  { id: "hub_bogor",         name: "Hub Bogor (Sentul)",                 lat: -6.590064, lng: 106.790097 },
+  { id: "hub_depok",         name: "Hub Depok (Cimanggis)",              lat: -6.370081, lng: 106.820143 },
+  { id: "wh_marunda",        name: "Warehouse Marunda (North Coast DC)", lat: -6.110093, lng: 106.960187 },
+  { id: "hub_cawang",        name: "Hub Cawang (East Jakarta Sortation)",lat: -6.248300, lng: 106.871100 },
 ]
 
 function subscribeToTime(callback: () => void) {
@@ -161,25 +161,74 @@ export function RoomMap({
   const routeParams = useMemo(() => {
     if (!selectedShipment) return null
     const hubList = hubs?.hubs && hubs.hubs.length > 0 ? hubs.hubs : DEFAULT_HUBS
-    const hub = hubList.find((h) => h.id === selectedShipment.origin_hub_id)
-    const hubLat = hub ? hub.lat : -6.1754
-    const hubLng = hub ? hub.lng : 106.8272
+    const originHub = hubList.find((h) => h.id === selectedShipment.origin_hub_id)
+    const hubLat = originHub ? originHub.lat : -6.175400
+    const hubLng = originHub ? originHub.lng : 106.827200
 
-    const destLat = selectedShipment.customer_lat ?? (hubLat - 0.04)
-    const destLng = selectedShipment.customer_lng ?? (hubLng + 0.05)
+    const custLat = selectedShipment.customer_lat ?? (hubLat - 0.015)
+    const custLng = selectedShipment.customer_lng ?? (hubLng + 0.015)
 
-    // Locate driver marker coordinates if present
+    // Locate driver marker interpolated position
     const marker = points.find((p) => p.id === selectedShipment.id)
-    const startLat = marker ? marker.coordinates[1] : hubLat
-    const startLng = marker ? marker.coordinates[0] : hubLng
+    const driverLat = marker ? marker.coordinates[1] : hubLat
+    const driverLng = marker ? marker.coordinates[0] : hubLng
 
+    const role = selectedShipment.courier_role ?? "LAST_MILE"
+    const batchSize = Math.max(1, selectedShipment.courier_batch_size ?? 1)
+
+    if (role === "FIRST_MILE") {
+      // First-mile: courier moving from merchant (customer_lat/lng) to origin hub.
+      // Route from merchant pickup toward origin hub.
+      return {
+        startLat: custLat,
+        startLng: custLng,
+        destLat: hubLat,
+        destLng: hubLng,
+        hubLat,
+        hubLng,
+        role,
+        batchSize,
+        custLat,
+        custLng,
+      }
+    }
+
+    if (role === "LAST_MILE" && batchSize > 1) {
+      // Last-mile multi-stop: route driver to the first scatter stop, not the final hub.
+      // Scatter stops share the same seeded RNG as the backend so positions are stable and realistic.
+      const extId = selectedShipment.external_id ?? selectedShipment.id
+      let h = 0
+      for (let i = 0; i < extId.length; i++) {
+        h = (Math.imul(31, h) + extId.charCodeAt(i)) >>> 0
+      }
+      const firstStopLat = custLat + (((h >> 4) & 0xff) / 255 - 0.5) * 0.014
+      const firstStopLng = custLng + (((h >> 12) & 0xff) / 255 - 0.5) * 0.014
+      return {
+        startLat: driverLat,
+        startLng: driverLng,
+        destLat: firstStopLat,
+        destLng: firstStopLng,
+        hubLat,
+        hubLng,
+        role,
+        batchSize,
+        custLat,
+        custLng,
+      }
+    }
+
+    // Default (LAST_MILE single drop, LINEHAUL, DIRECT_P2P): driver to customer address.
     return {
-      startLat,
-      startLng,
-      destLat,
-      destLng,
+      startLat: driverLat,
+      startLng: driverLng,
+      destLat: custLat,
+      destLng: custLng,
       hubLat,
       hubLng,
+      role,
+      batchSize,
+      custLat,
+      custLng,
     }
   }, [selectedShipment, hubs, points])
 
@@ -200,52 +249,61 @@ export function RoomMap({
   const destinationPin = useMemo<DestinationPin | null>(() => {
     if (!selectedShipment || !routeParams) return null
 
-    const batchSize = Math.max(1, selectedShipment.courier_batch_size ?? 1)
-    const stops: DestinationStop[] = []
+    const { role, batchSize, custLat, custLng } = routeParams
 
-    // If driver is carrying a batched delivery tour, generate sequenced multi-drop stops
-    if (batchSize > 1) {
-      for (let s = 1; s <= Math.min(batchSize, 5); s++) {
-        const factor = s / (Math.min(batchSize, 5) + 1)
-        const stopLat = routeParams.startLat + factor * (routeParams.destLat - routeParams.startLat) + ((s % 2 === 0 ? 0.004 : -0.004))
-        const stopLng = routeParams.startLng + factor * (routeParams.destLng - routeParams.startLng) + ((s % 2 === 0 ? -0.004 : 0.004))
-        stops.push({
-          seq: s,
-          label: `Drop #${s} (${toTitleCase(selectedShipment.destination_zone)})`,
-          coordinates: [stopLng, stopLat],
-        })
+    if (role === "FIRST_MILE") {
+      // First-mile pin: show origin hub as the destination (where the courier is heading to drop the parcel).
+      return {
+        coordinates: [routeParams.destLng, routeParams.destLat],
+        label: selectedShipment.origin_hub_id?.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) || "Origin Hub",
+        etaMin: routingData?.duration_min ?? Math.max(5, Math.round((selectedShipment.predicted_delay_hours ?? 0.25) * 60 + 8)),
+        distanceKm: routingData?.distance_km ?? selectedShipment.distance_km ?? 4.0,
+        stops: undefined,
       }
     }
 
+    if (role === "LAST_MILE" && batchSize > 1) {
+      // Multi-stop last-mile: scatter stop dots deterministically around the customer delivery zone.
+      // First stop is where OSRM is routing to; remaining stops are nearby scatter points.
+      const extId = selectedShipment.external_id ?? selectedShipment.id
+      const stopCount = Math.min(batchSize, 6)
+      const stops: DestinationStop[] = []
+      for (let s = 0; s < stopCount; s++) {
+        let h = s * 2654435761
+        for (let i = 0; i < extId.length; i++) {
+          h = (Math.imul(31, h) + extId.charCodeAt(i) + s) >>> 0
+        }
+        const sLat = custLat + (((h >> 4) & 0xff) / 255 - 0.5) * 0.018
+        const sLng = custLng + (((h >> 12) & 0xff) / 255 - 0.5) * 0.018
+        stops.push({ seq: s + 1, label: `Drop #${s + 1}`, coordinates: [sLng, sLat] })
+      }
+      return {
+        // Destination pin is at the final (furthest) stop, first stop is the active OSRM route target.
+        coordinates: [routeParams.destLng, routeParams.destLat],
+        label: toTitleCase(selectedShipment.destination_zone) || "Delivery Zone",
+        etaMin: routingData?.duration_min ?? Math.max(5, Math.round((selectedShipment.predicted_delay_hours ?? 0.25) * 60 + 8)),
+        distanceKm: routingData?.distance_km ?? selectedShipment.distance_km ?? 3.5,
+        stops,
+      }
+    }
+
+    // Default single-drop or linehaul.
     return {
       coordinates: [routeParams.destLng, routeParams.destLat],
       label: toTitleCase(selectedShipment.destination_zone) || "Customer Delivery Address",
       etaMin: routingData?.duration_min ?? Math.max(8, Math.round((selectedShipment.predicted_delay_hours ?? 0.3) * 60 + 12)),
       distanceKm: routingData?.distance_km ?? selectedShipment.distance_km ?? 8.5,
-      stops: stops.length > 0 ? stops : undefined,
+      stops: undefined,
     }
   }, [selectedShipment, routeParams, routingData])
 
-  // Active route fallback polyline if a shipment is selected
+  // Straight-line fallback polyline shown while OSRM road geometry is loading
   const activeRouteLine = useMemo<[number, number][] | undefined>(() => {
-    if (!selectedShipment) return undefined
-    const hubList = hubs?.hubs && hubs.hubs.length > 0 ? hubs.hubs : DEFAULT_HUBS
-    const hub = hubList.find((h) => h.id === selectedShipment.origin_hub_id)
-    if (!hub) return undefined
-
-    const hubCoord: [number, number] = [hub.lng, hub.lat]
-    const destCoord: [number, number] = [
-      selectedShipment.customer_lng ?? (hub.lng + 0.05),
-      selectedShipment.customer_lat ?? (hub.lat - 0.04),
-    ]
-
-    // Find driver marker location if available
-    const marker = points.find((p) => p.id === selectedShipment.id)
-    if (marker) {
-      return [hubCoord, marker.coordinates, destCoord]
-    }
-    return [hubCoord, destCoord]
-  }, [selectedShipment, hubs, points])
+    if (!routeParams) return undefined
+    const start: [number, number] = [routeParams.startLng, routeParams.startLat]
+    const dest: [number, number] = [routeParams.destLng, routeParams.destLat]
+    return [start, dest]
+  }, [routeParams])
 
   const focusPoint = useMemo(() => {
     if (!hubFilter) return null
