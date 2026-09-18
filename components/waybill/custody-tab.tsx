@@ -56,12 +56,12 @@ const ECHELON_ICONS = [
   HomeIcon,
 ]
 
+// Render the multi-echelon custody chain and buffer telemetry for a waybill.
 export function CustodyTab({ id }: { id: string }) {
-  // Query live custody timeline with graceful fallback to synthesized multi-echelon flow.
   const { data, isLoading } = useSWR<CustodyResponse>(
     `/shipments/${id}/custody`,
     apiFetch,
-    { revalidateOnFocus: false, dedupingInterval: 10000, shouldRetryOnError: false }
+    { revalidateOnFocus: false, dedupingInterval: 30000, shouldRetryOnError: false }
   )
 
   const { data: shipment } = useSWR<ShipmentDetail>(
@@ -80,7 +80,16 @@ export function CustodyTab({ id }: { id: string }) {
     })
   }, [id, shipment])
 
-  // Synthesize 4-echelon flow matching logistics-flow.png if custody API is unseeded.
+  const activeLegNo = useMemo(() => {
+    if (data?.current_leg_no) return data.current_leg_no
+    const role = (shipment?.courier_role ?? "").toUpperCase()
+    if (role === "FIRST_MILE") return 1
+    if (role === "LINEHAUL") return 3
+    if (role === "LAST_MILE") return 4
+    return 4
+  }, [data, shipment])
+
+  // Synthesize dynamic 4-echelon flow matching shipment's real courier role and SLA metrics
   const timeline = useMemo<CustodyLeg[]>(() => {
     if (data?.timeline && data.timeline.length > 0) {
       return data.timeline
@@ -92,23 +101,31 @@ export function CustodyTab({ id }: { id: string }) {
     const driver = resolved.driverName
     const plate = shipment?.vehicle_plate || "B 9482 KCA"
 
+    const riskScore = shipment?.sla_risk_score ?? 25
+    const driftHours = shipment?.predicted_delay_hours ?? 0.3
+    const isHighRisk = riskScore >= 70
+
+    // Calibrate dynamic leg delay debt and remaining buffer from real shipment SLA risk
+    const legDebt = isHighRisk ? Math.round(Math.max(5.0, driftHours * 60 * 0.45) * 10) / 10 : 0
+    const legBuffer = isHighRisk ? Math.max(2.0, Math.round((28.0 - legDebt) * 10) / 10) : Math.round((35.0 + (100 - riskScore) * 0.3) * 10) / 10
+
     return [
       {
         leg_no: 1,
         leg_type: "Supplier First-Mile Pickup",
         from_node: "Supplier Facility (Cikarang Industrial Estate)",
         to_node: origin,
-        scan_status: "Verified Handover",
+        scan_status: activeLegNo === 1 ? "In Transit (First-Mile)" : "Verified Handover",
         custody_gap: false,
         carrier: partner,
         vehicle_run_id: `FM-${id.slice(-4)}`,
         boarded_at: "08:15 WIB",
-        alighted_at: "09:40 WIB",
+        alighted_at: activeLegNo === 1 ? null : "09:40 WIB",
         debt_buffer: {
           planned_duration_min: 85,
-          actual_duration_min: 85,
-          delay_debt_min: 0,
-          remaining_buffer_min: 35,
+          actual_duration_min: activeLegNo === 1 ? null : 85,
+          delay_debt_min: activeLegNo === 1 ? legDebt : 0,
+          remaining_buffer_min: activeLegNo === 1 ? legBuffer : 45,
           courier_fault_min: 0,
           courier_blameless: true,
         },
@@ -118,17 +135,17 @@ export function CustodyTab({ id }: { id: string }) {
         leg_type: "Fulfillment Sortation & Staging",
         from_node: origin,
         to_node: `${origin} Sortation Gate 4`,
-        scan_status: "Cross-Dock Processed",
+        scan_status: activeLegNo < 2 ? "Scheduled Staging" : activeLegNo === 2 ? "In Sortation" : "Cross-Dock Processed",
         custody_gap: false,
         carrier: "ORCA Hub Operations",
         vehicle_run_id: `CD-${origin.replace(/\s+/g, "").slice(0, 4)}`,
-        boarded_at: "09:50 WIB",
-        alighted_at: "10:30 WIB",
+        boarded_at: activeLegNo >= 2 ? "09:50 WIB" : null,
+        alighted_at: activeLegNo > 2 ? "10:30 WIB" : null,
         debt_buffer: {
           planned_duration_min: 40,
-          actual_duration_min: 40,
-          delay_debt_min: 0,
-          remaining_buffer_min: 25,
+          actual_duration_min: activeLegNo > 2 ? 40 : null,
+          delay_debt_min: activeLegNo === 2 ? legDebt : 0,
+          remaining_buffer_min: activeLegNo === 2 ? legBuffer : 30,
           courier_fault_min: 0,
           courier_blameless: true,
         },
@@ -138,17 +155,17 @@ export function CustodyTab({ id }: { id: string }) {
         leg_type: "Linehaul Transfer to Hub DC",
         from_node: origin,
         to_node: `Regional DC (${destination.split(" ")[0]} Distribution Center)`,
-        scan_status: "In Transit",
+        scan_status: activeLegNo < 3 ? "Scheduled Linehaul" : activeLegNo === 3 ? "In Transit (Linehaul)" : "Arrived at Regional DC",
         custody_gap: false,
         carrier: partner,
         vehicle_run_id: `LH-${plate.replace(/\s+/g, "")}`,
-        boarded_at: "10:45 WIB",
-        alighted_at: null,
+        boarded_at: activeLegNo >= 3 ? "10:45 WIB" : null,
+        alighted_at: activeLegNo > 3 ? "11:50 WIB" : null,
         debt_buffer: {
           planned_duration_min: 60,
-          actual_duration_min: 45,
-          delay_debt_min: 12.5,
-          remaining_buffer_min: 15,
+          actual_duration_min: activeLegNo > 3 ? 55 : (activeLegNo === 3 ? 45 : null),
+          delay_debt_min: activeLegNo === 3 ? legDebt : 0,
+          remaining_buffer_min: activeLegNo === 3 ? legBuffer : 35,
           courier_fault_min: 0,
           courier_blameless: true,
         },
@@ -158,23 +175,23 @@ export function CustodyTab({ id }: { id: string }) {
         leg_type: "Last-Mile Delivery to End Customer",
         from_node: `Regional DC (${destination.split(" ")[0]} Distribution Center)`,
         to_node: `End Customer (${destination})`,
-        scan_status: "Assigned to Courier",
+        scan_status: activeLegNo === 4 ? "Out for Delivery" : "Assigned to Courier",
         custody_gap: false,
         carrier: `${partner} (${driver})`,
         vehicle_run_id: `LM-${id.slice(-6)}`,
-        boarded_at: null,
+        boarded_at: activeLegNo === 4 ? "12:15 WIB" : null,
         alighted_at: null,
         debt_buffer: {
           planned_duration_min: 45,
-          actual_duration_min: null,
-          delay_debt_min: 0,
-          remaining_buffer_min: 20,
+          actual_duration_min: activeLegNo === 4 ? 30 : null,
+          delay_debt_min: activeLegNo === 4 ? legDebt : 0,
+          remaining_buffer_min: activeLegNo === 4 ? legBuffer : 25,
           courier_fault_min: 0,
           courier_blameless: true,
         },
       },
     ]
-  }, [data, shipment, resolved, id])
+  }, [data, shipment, resolved, id, activeLegNo])
 
   if (isLoading && !shipment) {
     return (
@@ -202,24 +219,38 @@ export function CustodyTab({ id }: { id: string }) {
           Real-time custody tracking from Supplier to Central Warehouse, Regional Hub DC, and End Customer.
         </p>
 
-        {/* Echelon Breadcrumbs */}
+        {/* Dynamic Echelon Breadcrumbs */}
         <div className="mt-3 grid grid-cols-4 gap-1 text-center text-[10px] font-medium">
-          <div className="rounded bg-background p-1.5 border">
-            <span className="text-muted-foreground block text-[9px] uppercase">Stage 1</span>
-            <span className="text-foreground font-semibold truncate block">Supplier</span>
-          </div>
-          <div className="rounded bg-background p-1.5 border">
-            <span className="text-muted-foreground block text-[9px] uppercase">Stage 2</span>
-            <span className="text-foreground font-semibold truncate block">Warehouse</span>
-          </div>
-          <div className="rounded bg-blue-50 dark:bg-blue-950/40 p-1.5 border border-blue-300 dark:border-blue-800">
-            <span className="text-blue-600 dark:text-blue-400 block text-[9px] uppercase font-bold">Stage 3</span>
-            <span className="text-blue-700 dark:text-blue-300 font-bold truncate block">Hub DC</span>
-          </div>
-          <div className="rounded bg-background p-1.5 border">
-            <span className="text-muted-foreground block text-[9px] uppercase">Stage 4</span>
-            <span className="text-foreground font-semibold truncate block">Customer</span>
-          </div>
+          {[
+            { stage: 1, label: "Supplier", role: "First-Mile" },
+            { stage: 2, label: "Warehouse", role: "Sortation" },
+            { stage: 3, label: "Hub DC", role: "Linehaul" },
+            { stage: 4, label: "Customer", role: "Last-Mile" },
+          ].map((item) => {
+            const isCurrent = activeLegNo === item.stage
+            const isDone = activeLegNo > item.stage
+            return (
+              <div
+                key={item.stage}
+                className={`rounded p-1.5 border transition-all ${
+                  isCurrent
+                    ? "bg-blue-50 dark:bg-blue-950/60 border-blue-400 dark:border-blue-700 shadow-2xs text-blue-700 dark:text-blue-300 font-bold"
+                    : isDone
+                    ? "bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/40 text-foreground"
+                    : "bg-background border-border text-muted-foreground opacity-60"
+                }`}
+              >
+                <div className="flex items-center justify-center gap-1">
+                  {isDone ? <CheckCircle2Icon className="h-2.5 w-2.5 text-emerald-600 dark:text-emerald-400" /> : null}
+                  <span className={`block text-[9px] uppercase ${isCurrent ? "text-blue-600 dark:text-blue-400 font-bold" : "text-muted-foreground"}`}>
+                    Stage {item.stage}
+                  </span>
+                </div>
+                <span className="font-semibold truncate block mt-0.5">{item.label}</span>
+                <span className="text-[8px] text-muted-foreground block truncate">{item.role}</span>
+              </div>
+            )
+          })}
         </div>
       </div>
 

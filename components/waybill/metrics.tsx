@@ -415,7 +415,7 @@ export function PendingDecisions() {
     }
   }
 
-  const pending = (data?.alerts ?? []).filter((a) => a.status === "open" && a.sla_risk_score >= 70).slice(0, 3)
+  const pending = (data?.alerts ?? []).filter((a) => a.status === "open" && a.sla_risk_score >= 70)
   if (pending.length === 0) return null
 
   return (
@@ -430,31 +430,40 @@ export function PendingDecisions() {
             Pending Dispatch Interventions ({pending.length})
           </h3>
         </div>
-        <span className="text-[11px] font-mono text-muted-foreground">
-          Autonomous AI SLA mitigation ready
+        <span className="text-[11px] font-mono text-muted-foreground hidden sm:inline">
+          Autonomous AI SLA mitigation ready • Scroll to review all ({pending.length})
         </span>
       </div>
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="flex gap-2.5 overflow-x-auto pb-1.5 scroll-smooth scrollbar-thin">
         {pending.map((a) => (
           <div
             key={a.id}
-            className="flex items-center justify-between gap-2 rounded-md border bg-card/80 p-2 text-xs shadow-2xs"
+            className="flex items-center justify-between gap-3 rounded-lg border bg-card/90 p-2.5 text-xs shadow-2xs shrink-0 w-[270px] hover:border-amber-400/80 transition-colors"
           >
             <div className="flex items-center gap-2 min-w-0">
               <TriangleAlertIcon className="h-4 w-4 text-amber-500 shrink-0" aria-hidden />
               <div className="min-w-0">
-                <div className="font-mono font-semibold text-[11px] truncate">
-                  {a.external_id ?? a.shipment_id.slice(0, 8)}
+                <div className="flex items-center gap-1.5">
+                  <span className="font-mono font-bold text-xs text-foreground truncate">
+                    {a.external_id ?? a.shipment_id.slice(0, 8)}
+                  </span>
+                  <span className={`rounded font-mono text-[9px] font-extrabold px-1 py-0.2 ${
+                    a.sla_risk_score >= 90
+                      ? "bg-red-100 text-red-700 dark:bg-red-950/70 dark:text-red-300"
+                      : "bg-amber-100 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300"
+                  }`}>
+                    {a.sla_risk_score.toFixed(0)}
+                  </span>
                 </div>
-                <div className="text-[10px] text-muted-foreground truncate">
-                  Risk {a.sla_risk_score.toFixed(0)} • {toTitleCase(a.intervention)}
+                <div className="text-[10px] text-muted-foreground truncate mt-0.5">
+                  {toTitleCase(a.intervention)}
                 </div>
               </div>
             </div>
             <Button
               size="xs"
               variant="outline"
-              className="h-6 text-[10px] font-semibold px-2 shrink-0 border-amber-500/40 text-amber-900 hover:bg-amber-100 dark:text-amber-300 dark:hover:bg-amber-950/40"
+              className="h-6.5 text-[10px] font-bold px-2.5 shrink-0 border-amber-500/40 text-amber-900 hover:bg-amber-100 dark:text-amber-300 dark:hover:bg-amber-950/40"
               onClick={() => acknowledge(a.id, a.shipment_id)}
             >
               Review
