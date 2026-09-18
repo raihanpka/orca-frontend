@@ -190,7 +190,7 @@ export function RouteMap({
             <Marker
               key={`stop-${stop.seq}`}
               position={[stop.coordinates[1], stop.coordinates[0]]}
-              icon={createStopIcon(stop.seq)}
+              icon={createStopIcon()}
               zIndexOffset={800}
             >
               <Tooltip direction="top" offset={[0, -12]} className="font-mono text-[10px]">
@@ -284,12 +284,12 @@ function createDestinationIcon(etaMin?: number) {
   })
 }
 
-function createStopIcon(sequenceNumber: number) {
-  // Generate sequentially numbered multi-drop checkpoint pin matching tour optimization.
+function createStopIcon() {
+  // Generate plain multi-drop checkpoint dot without a sequence number.
   return L.divIcon({
     className: "",
-    html: `<div style="display:grid;place-items:center;width:18px;height:18px;border-radius:9999px;border:2px solid #fff;background:#4f46e5;color:#fff;font-size:9px;font-weight:800;font-family:monospace;box-shadow:0 2px 6px rgba(79,70,229,0.4)">${sequenceNumber}</div>`,
-    iconAnchor: [9, 9],
-    iconSize: [18, 18],
+    html: `<div style="width:12px;height:12px;border-radius:9999px;border:2px solid #fff;background:#4f46e5;box-shadow:0 2px 6px rgba(79,70,229,0.4)"></div>`,
+    iconAnchor: [6, 6],
+    iconSize: [12, 12],
   })
 }

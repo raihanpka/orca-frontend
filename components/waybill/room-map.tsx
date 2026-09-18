@@ -22,16 +22,16 @@ const RouteMap = dynamic(
 type HubPoint = { id: string; name: string; lat: number; lng: number }
 
 const DEFAULT_HUBS: HubPoint[] = [
-  { id: "hub_cakung", name: "Hub Cakung (East Jakarta)", lat: -6.1824, lng: 106.9213 },
-  { id: "hub_kebon_jeruk", name: "Hub Kebon Jeruk (West Jakarta)", lat: -6.1950, lng: 106.7645 },
-  { id: "hub_pasar_minggu", name: "Hub Pasar Minggu (South Jakarta)", lat: -6.2844, lng: 106.8441 },
-  { id: "hub_kelapa_gading", name: "Hub Kelapa Gading (North Jakarta)", lat: -6.1581, lng: 106.9080 },
-  { id: "hub_cikarang", name: "Hub Cikarang (Bekasi Regency)", lat: -6.2715, lng: 107.1565 },
-  { id: "hub_tangerang", name: "Hub Tangerang (Airport Cargo)", lat: -6.1256, lng: 106.6559 },
-  { id: "hub_bekasi", name: "Hub Bekasi (MM2100)", lat: -6.2424, lng: 107.1138 },
-  { id: "hub_bogor", name: "Hub Bogor (Sentul)", lat: -6.5345, lng: 106.8612 },
-  { id: "hub_depok", name: "Hub Depok (Cimanggis)", lat: -6.3725, lng: 106.8742 },
-  { id: "wh_marunda", name: "Warehouse Marunda (North Coast DC)", lat: -6.1120, lng: 106.9650 },
+  { id: "hub_cakung", name: "Hub Cakung (East Jakarta)", lat: -6.1700, lng: 106.9400 },
+  { id: "hub_kebon_jeruk", name: "Hub Kebon Jeruk (West Jakarta)", lat: -6.1900, lng: 106.7700 },
+  { id: "hub_pasar_minggu", name: "Hub Pasar Minggu (South Jakarta)", lat: -6.2900, lng: 106.8400 },
+  { id: "hub_kelapa_gading", name: "Hub Kelapa Gading (North Jakarta)", lat: -6.1600, lng: 106.9100 },
+  { id: "hub_cikarang", name: "Hub Cikarang (Bekasi Regency)", lat: -6.3700, lng: 107.1600 },
+  { id: "hub_tangerang", name: "Hub Tangerang (Airport Cargo)", lat: -6.1800, lng: 106.6300 },
+  { id: "hub_bekasi", name: "Hub Bekasi (MM2100)", lat: -6.2300, lng: 106.9900 },
+  { id: "hub_bogor", name: "Hub Bogor (Sentul)", lat: -6.5900, lng: 106.7900 },
+  { id: "hub_depok", name: "Hub Depok (Cimanggis)", lat: -6.3700, lng: 106.8200 },
+  { id: "wh_marunda", name: "Warehouse Marunda (North Coast DC)", lat: -6.1100, lng: 106.9600 },
   { id: "hub_cawang", name: "Hub Cawang (East Jakarta Sortation)", lat: -6.2483, lng: 106.8711 },
 ]
 
