@@ -30,6 +30,8 @@ const FALLBACK_HUBS = [
   { id: "hub_bekasi", name: "Hub Bekasi (MM2100)" },
   { id: "hub_bogor", name: "Hub Bogor (Sentul)" },
   { id: "hub_depok", name: "Hub Depok (Cimanggis)" },
+  { id: "wh_marunda", name: "Warehouse Marunda (North Coast DC)" },
+  { id: "hub_cawang", name: "Hub Cawang (East Jakarta Sortation)" },
 ]
 
 export default function NewShipmentPage() {

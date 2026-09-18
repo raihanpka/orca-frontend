@@ -25,6 +25,8 @@ const DEFAULT_HUBS: HubPoint[] = [
   { id: "hub_bekasi", name: "Hub Bekasi (MM2100)", lat: -6.2424, lng: 107.1138 },
   { id: "hub_bogor", name: "Hub Bogor (Sentul)", lat: -6.5345, lng: 106.8612 },
   { id: "hub_depok", name: "Hub Depok (Cimanggis)", lat: -6.3725, lng: 106.8742 },
+  { id: "wh_marunda", name: "Warehouse Marunda (North Coast DC)", lat: -6.1120, lng: 106.9650 },
+  { id: "hub_cawang", name: "Hub Cawang (East Jakarta Sortation)", lat: -6.2483, lng: 106.8711 },
 ]
 
 function subscribeToTime(callback: () => void) {
