@@ -32,6 +32,13 @@ export type Shipment = {
   courier_role?: "FIRST_MILE" | "LINEHAUL" | "LAST_MILE" | string | null;
   customer_lat?: number | null;
   customer_lng?: number | null;
+  driver_current_lat?: number | null;
+  driver_current_lng?: number | null;
+  driver_heading?: number | null;
+  driver_speed_kmh?: number | null;
+  stops_done?: number | null;
+  stops_total?: number | null;
+  all_stops_complete?: boolean | null;
 };
 
 export type ShipmentDetail = {
@@ -57,6 +64,13 @@ export type ShipmentDetail = {
   courier_role?: "FIRST_MILE" | "LINEHAUL" | "LAST_MILE" | string | null;
   customer_lat?: number | null;
   customer_lng?: number | null;
+  driver_current_lat?: number | null;
+  driver_current_lng?: number | null;
+  driver_heading?: number | null;
+  driver_speed_kmh?: number | null;
+  stops_done?: number | null;
+  stops_total?: number | null;
+  all_stops_complete?: boolean | null;
   carbon?: {
     co2_kg: number | null;
     distance_km: number | null;

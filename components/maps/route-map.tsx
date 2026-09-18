@@ -36,6 +36,7 @@ export type DestinationStop = {
   seq: number
   label: string
   coordinates: [number, number]
+  isDone?: boolean
 }
 
 export type DestinationPin = {
@@ -190,11 +191,11 @@ export function RouteMap({
             <Marker
               key={`stop-${stop.seq}`}
               position={[stop.coordinates[1], stop.coordinates[0]]}
-              icon={createStopIcon()}
+              icon={createStopIcon(stop.isDone)}
               zIndexOffset={800}
             >
               <Tooltip direction="top" offset={[0, -12]} className="font-mono text-[10px]">
-                Stop {stop.seq}: {stop.label}
+                Stop {stop.seq}: {stop.label} {stop.isDone ? "✓ Delivered" : "(Pending)"}
               </Tooltip>
             </Marker>
           ))}
@@ -284,11 +285,13 @@ function createDestinationIcon(etaMin?: number) {
   })
 }
 
-function createStopIcon() {
-  // Generate plain multi-drop checkpoint dot without a sequence number.
+function createStopIcon(isDone?: boolean) {
+  // Generate multi-drop checkpoint dot with completion styling.
+  const bg = isDone ? "#059669" : "#4f46e5"
+  const shadow = isDone ? "rgba(5,150,105,0.4)" : "rgba(79,70,229,0.4)"
   return L.divIcon({
     className: "",
-    html: `<div style="width:12px;height:12px;border-radius:9999px;border:2px solid #fff;background:#4f46e5;box-shadow:0 2px 6px rgba(79,70,229,0.4)"></div>`,
+    html: `<div style="width:12px;height:12px;border-radius:9999px;border:2px solid #fff;background:${bg};box-shadow:0 2px 6px ${shadow}"></div>`,
     iconAnchor: [6, 6],
     iconSize: [12, 12],
   })

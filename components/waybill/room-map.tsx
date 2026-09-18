@@ -135,9 +135,11 @@ export function RoomMap({
         progress = ((driverIdx * 23 + 19) % 80 + 10) / 100
       }
 
-      // Single vehicle coordinate for the driver
-      const courierLat = hubLat + progress * (destLat - hubLat)
-      const courierLng = hubLng + progress * (destLng - hubLng)
+      // Single vehicle coordinate for the driver: prefer live GPS coordinate if available
+      const hasGps = primary.driver_current_lat != null && primary.driver_current_lat !== 0 &&
+                     primary.driver_current_lng != null && primary.driver_current_lng !== 0
+      const courierLat = hasGps ? primary.driver_current_lat! : hubLat + progress * (destLat - hubLat)
+      const courierLng = hasGps ? primary.driver_current_lng! : hubLng + progress * (destLng - hubLng)
 
       const tone: "high" | "medium" | "low" =
         highestRisk >= 70 ? "high" : highestRisk >= 35 ? "medium" : "low"
@@ -168,7 +170,7 @@ export function RoomMap({
     const custLat = selectedShipment.customer_lat ?? (hubLat - 0.015)
     const custLng = selectedShipment.customer_lng ?? (hubLng + 0.015)
 
-    // Locate driver marker interpolated position
+    // Locate driver marker interpolated or live position
     const marker = points.find((p) => p.id === selectedShipment.id)
     const driverLat = marker ? marker.coordinates[1] : hubLat
     const driverLng = marker ? marker.coordinates[0] : hubLng
@@ -194,26 +196,29 @@ export function RoomMap({
     }
 
     if (role === "LAST_MILE" && batchSize > 1) {
-      // Last-mile multi-stop: route driver to the first scatter stop, not the final hub.
-      // Scatter stops share the same seeded RNG as the backend so positions are stable and realistic.
+      // Last-mile multi-stop: route driver to the next pending stop along the tour.
       const extId = selectedShipment.external_id ?? selectedShipment.id
-      let h = 0
+      const stopCount = Math.min(batchSize, 6)
+      const currentStopIdx = Math.min(selectedShipment.stops_done ?? 0, stopCount - 1)
+
+      let h = currentStopIdx * 2654435761
       for (let i = 0; i < extId.length; i++) {
-        h = (Math.imul(31, h) + extId.charCodeAt(i)) >>> 0
+        h = (Math.imul(31, h) + extId.charCodeAt(i) + currentStopIdx) >>> 0
       }
-      const firstStopLat = custLat + (((h >> 4) & 0xff) / 255 - 0.5) * 0.014
-      const firstStopLng = custLng + (((h >> 12) & 0xff) / 255 - 0.5) * 0.014
+      const targetStopLat = custLat + (((h >> 4) & 0xff) / 255 - 0.5) * 0.018
+      const targetStopLng = custLng + (((h >> 12) & 0xff) / 255 - 0.5) * 0.018
       return {
         startLat: driverLat,
         startLng: driverLng,
-        destLat: firstStopLat,
-        destLng: firstStopLng,
+        destLat: targetStopLat,
+        destLng: targetStopLng,
         hubLat,
         hubLng,
         role,
         batchSize,
         custLat,
         custLng,
+        currentStopIdx,
       }
     }
 
@@ -264,9 +269,9 @@ export function RoomMap({
 
     if (role === "LAST_MILE" && batchSize > 1) {
       // Multi-stop last-mile: scatter stop dots deterministically around the customer delivery zone.
-      // First stop is where OSRM is routing to; remaining stops are nearby scatter points.
       const extId = selectedShipment.external_id ?? selectedShipment.id
       const stopCount = Math.min(batchSize, 6)
+      const currentStopIdx = Math.min(selectedShipment.stops_done ?? 0, stopCount - 1)
       const stops: DestinationStop[] = []
       for (let s = 0; s < stopCount; s++) {
         let h = s * 2654435761
@@ -275,12 +280,17 @@ export function RoomMap({
         }
         const sLat = custLat + (((h >> 4) & 0xff) / 255 - 0.5) * 0.018
         const sLng = custLng + (((h >> 12) & 0xff) / 255 - 0.5) * 0.018
-        stops.push({ seq: s + 1, label: `Drop #${s + 1}`, coordinates: [sLng, sLat] })
+        stops.push({
+          seq: s + 1,
+          label: `Drop #${s + 1}`,
+          coordinates: [sLng, sLat],
+          isDone: s < currentStopIdx,
+        })
       }
       return {
-        // Destination pin is at the final (furthest) stop, first stop is the active OSRM route target.
+        // Destination pin points to the active target stop with ETA
         coordinates: [routeParams.destLng, routeParams.destLat],
-        label: toTitleCase(selectedShipment.destination_zone) || "Delivery Zone",
+        label: `Drop #${currentStopIdx + 1} of ${batchSize} (${toTitleCase(selectedShipment.destination_zone) || "Delivery"})`,
         etaMin: routingData?.duration_min ?? Math.max(5, Math.round((selectedShipment.predicted_delay_hours ?? 0.25) * 60 + 8)),
         distanceKm: routingData?.distance_km ?? selectedShipment.distance_km ?? 3.5,
         stops,
@@ -394,7 +404,9 @@ export function RoomMap({
             <div className="rounded-lg bg-muted/50 p-1.5 border border-border/40">
               <span className="text-[9px] text-muted-foreground block">Destination</span>
               <strong className="text-foreground text-[10px] truncate block">
-                {toTitleCase(selectedShipment.destination_zone) || "Customer"}
+                {selectedShipment.courier_batch_size && selectedShipment.courier_batch_size > 1
+                  ? `Stop ${(selectedShipment.stops_done ?? 0) + 1}/${selectedShipment.courier_batch_size}`
+                  : toTitleCase(selectedShipment.destination_zone) || "Customer"}
               </strong>
             </div>
             <div className="rounded-lg bg-muted/50 p-1.5 border border-border/40">
