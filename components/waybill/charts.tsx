@@ -24,17 +24,31 @@ const VEHICLE_COLORS = [
 
 export function SituationCharts() {
   // Read active shipments for risk distribution.
-  const { data: shipmentsData } = useSWR<ActiveShipmentsResponse>(
-    "/shipments/active?limit=100",
+  const { data: shipmentsData, isLoading: isShipmentsLoading } = useSWR<ActiveShipmentsResponse>(
+    "/shipments/active?limit=50",
     apiFetch,
-    { refreshInterval: 15000, revalidateOnFocus: false }
+    {
+      refreshInterval: 15000,
+      revalidateOnFocus: false,
+      dedupingInterval: 10000,
+      keepPreviousData: true,
+      errorRetryCount: 3,
+      errorRetryInterval: 5000,
+    }
   )
 
   // Read carbon data for vehicle breakdown.
-  const { data: carbonData } = useSWR<CarbonAnalytics>(
+  const { data: carbonData, isLoading: isCarbonLoading } = useSWR<CarbonAnalytics>(
     "/analytics/carbon",
     apiFetch,
-    { refreshInterval: 30000, revalidateOnFocus: false }
+    {
+      refreshInterval: 30000,
+      revalidateOnFocus: false,
+      dedupingInterval: 20000,
+      keepPreviousData: true,
+      errorRetryCount: 3,
+      errorRetryInterval: 5000,
+    }
   )
 
   const riskData = useMemo(() => {
@@ -83,7 +97,11 @@ export function SituationCharts() {
           </div>
         </CardHeader>
         <CardContent>
-          {riskData.length === 0 ? (
+          {isShipmentsLoading && !shipmentsData ? (
+            <div className="flex h-[180px] items-center justify-center">
+              <div className="h-28 w-28 rounded-full border-4 border-muted border-t-indigo-500 animate-spin opacity-50" />
+            </div>
+          ) : riskData.length === 0 ? (
             <div className="flex h-[180px] items-center justify-center text-xs text-muted-foreground">
               No active shipment data to plot
             </div>
@@ -146,7 +164,11 @@ export function SituationCharts() {
           </div>
         </CardHeader>
         <CardContent>
-          {vehicleCarbonData.length === 0 ? (
+          {isCarbonLoading && !carbonData ? (
+            <div className="flex h-[180px] items-center justify-center">
+              <div className="h-28 w-28 rounded-full border-4 border-muted border-t-emerald-500 animate-spin opacity-50" />
+            </div>
+          ) : vehicleCarbonData.length === 0 ? (
             <div className="flex h-[180px] items-center justify-center text-xs text-muted-foreground">
               No carbon telemetry data yet
             </div>

@@ -1,6 +1,5 @@
 "use client"
 
-import { useMemo } from "react"
 import useSWR, { mutate } from "swr"
 import { TriangleAlertIcon } from "lucide-react"
 
@@ -18,17 +17,26 @@ export function MetricStrip() {
   const { data: queue } = useSWR<ActiveShipmentsResponse>(
     "/shipments/active?limit=50",
     apiFetch,
-    { refreshInterval: pollInterval, revalidateOnFocus: false, dedupingInterval: 10000 }
+    {
+      refreshInterval: pollInterval,
+      revalidateOnFocus: false,
+      dedupingInterval: 10000,
+      keepPreviousData: true,
+      errorRetryCount: 3,
+      errorRetryInterval: 5000,
+    }
   )
-  const dateFrom = useMemo(() => {
-    const d = new Date()
-    d.setDate(d.getDate() - 7)
-    return d.toISOString().split("T")[0]
-  }, [])
   const { data: carbon } = useSWR<CarbonAnalytics>(
-    `/analytics/carbon?date_from=${dateFrom}`,
+    "/analytics/carbon",
     apiFetch,
-    { refreshInterval: 30000, revalidateOnFocus: false, dedupingInterval: 20000 }
+    {
+      refreshInterval: 30000,
+      revalidateOnFocus: false,
+      dedupingInterval: 20000,
+      keepPreviousData: true,
+      errorRetryCount: 3,
+      errorRetryInterval: 5000,
+    }
   )
 
   const rows = queue?.shipments ?? []

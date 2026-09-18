@@ -15,6 +15,18 @@ const RouteMap = dynamic(
 
 type HubPoint = { id: string; name: string; lat: number; lng: number }
 
+const DEFAULT_HUBS: HubPoint[] = [
+  { id: "hub_cakung", name: "Hub Cakung (East Jakarta)", lat: -6.1824, lng: 106.9213 },
+  { id: "hub_kebon_jeruk", name: "Hub Kebon Jeruk (West Jakarta)", lat: -6.1950, lng: 106.7645 },
+  { id: "hub_pasar_minggu", name: "Hub Pasar Minggu (South Jakarta)", lat: -6.2844, lng: 106.8441 },
+  { id: "hub_kelapa_gading", name: "Hub Kelapa Gading (North Jakarta)", lat: -6.1581, lng: 106.9080 },
+  { id: "hub_cikarang", name: "Hub Cikarang (Bekasi Regency)", lat: -6.2715, lng: 107.1565 },
+  { id: "hub_tangerang", name: "Hub Tangerang (Airport Cargo)", lat: -6.1256, lng: 106.6559 },
+  { id: "hub_bekasi", name: "Hub Bekasi (MM2100)", lat: -6.2424, lng: 107.1138 },
+  { id: "hub_bogor", name: "Hub Bogor (Sentul)", lat: -6.5345, lng: 106.8612 },
+  { id: "hub_depok", name: "Hub Depok (Cimanggis)", lat: -6.3725, lng: 106.8742 },
+]
+
 function subscribeToTime(callback: () => void) {
   const interval = setInterval(callback, 15000)
   return () => clearInterval(interval)
@@ -47,13 +59,20 @@ export function RoomMap({
       refreshInterval: 15000,
       revalidateOnFocus: false,
       dedupingInterval: 10000,
+      errorRetryCount: 3,
+      errorRetryInterval: 5000,
     }
   )
 
   const { data: hubs } = useSWR<{ hubs: HubPoint[] }>(
     "/hubs/",
     apiFetch,
-    { revalidateOnFocus: false, dedupingInterval: 60000 }
+    {
+      revalidateOnFocus: false,
+      dedupingInterval: 60000,
+      errorRetryCount: 3,
+      errorRetryInterval: 5000,
+    }
   )
 
   const { data: selectedShipment } = useSWR<ShipmentDetail>(
@@ -66,7 +85,8 @@ export function RoomMap({
   const points = useMemo(() => {
     const rows = data?.shipments ?? []
     const filtered = hubFilter ? rows.filter((r) => r.origin_hub_id === hubFilter) : rows
-    const hubById = new Map((hubs?.hubs ?? []).map((h) => [h.id, h]))
+    const hubList = hubs?.hubs && hubs.hubs.length > 0 ? hubs.hubs : DEFAULT_HUBS
+    const hubById = new Map(hubList.map((h) => [h.id, h]))
 
     // Driver grouping logic: group by driver_id or driver_name or vehicle_plate
     const driverMap = new Map<string, typeof rows>()
@@ -130,8 +150,9 @@ export function RoomMap({
 
   // Active route polyline if a shipment is selected
   const activeRouteLine = useMemo<[number, number][] | undefined>(() => {
-    if (!selectedShipment || !hubs?.hubs) return undefined
-    const hub = hubs.hubs.find((h) => h.id === selectedShipment.origin_hub_id)
+    if (!selectedShipment) return undefined
+    const hubList = hubs?.hubs && hubs.hubs.length > 0 ? hubs.hubs : DEFAULT_HUBS
+    const hub = hubList.find((h) => h.id === selectedShipment.origin_hub_id)
     if (!hub) return undefined
 
     const hubCoord: [number, number] = [hub.lng, hub.lat]
@@ -149,14 +170,16 @@ export function RoomMap({
   }, [selectedShipment, hubs, points])
 
   const focusPoint = useMemo(() => {
-    if (!hubFilter || !hubs?.hubs) return null
-    const found = hubs.hubs.find((h) => h.id === hubFilter)
+    if (!hubFilter) return null
+    const hubList = hubs?.hubs && hubs.hubs.length > 0 ? hubs.hubs : DEFAULT_HUBS
+    const found = hubList.find((h) => h.id === hubFilter)
     return found ? ([found.lng, found.lat] as [number, number]) : null
   }, [hubFilter, hubs])
 
   const hubMarkers = useMemo(() => {
     const rows = data?.shipments ?? []
-    return (hubs?.hubs ?? []).map((h) => {
+    const hubList = hubs?.hubs && hubs.hubs.length > 0 ? hubs.hubs : DEFAULT_HUBS
+    return hubList.map((h) => {
       const count = rows.filter((r) => r.origin_hub_id === h.id).length
       return {
         id: h.id,

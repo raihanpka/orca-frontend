@@ -1,5 +1,5 @@
-export const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:8001";
-export const API_TOKEN = process.env.NEXT_PUBLIC_API_TOKEN ?? "orca-public-local-token";
+export const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:8010";
+export const API_TOKEN = process.env.NEXT_PUBLIC_API_TOKEN ?? "dd82cd5adbcbaa1ea1d95cb9c804dcbaafc1ef32dc23368452527b256ba03037";
 
 type ApiEnvelope<T> = {
   status?: string;
@@ -180,6 +180,7 @@ export async function apiFetch<T>(path: string, init?: RequestInit, timeoutMs = 
   const controller = new AbortController();
   const timerId = setTimeout(() => controller.abort(), timeoutMs);
   const localBase = "http://localhost:8010";
+  const devBase = "http://localhost:8001";
 
   try {
     let response: Response;
@@ -194,17 +195,22 @@ export async function apiFetch<T>(path: string, init?: RequestInit, timeoutMs = 
         }
       });
     } catch (networkErr) {
-      if (typeof window !== "undefined" && API_BASE !== localBase) {
-        const fallbackUrl = path === "/analytics/carriers" ? "/api/analytics/carriers" : `${localBase}${path}`;
-        response = await fetch(fallbackUrl, {
-          ...init,
-          signal: controller.signal,
-          headers: {
-            "Content-Type": "application/json",
-            "X-API-Token": API_TOKEN,
-            ...(init?.headers ?? {})
-          }
-        });
+      if (typeof window !== "undefined") {
+        const altBase = API_BASE === localBase ? devBase : localBase;
+        const fallbackUrl = path === "/analytics/carriers" ? "/api/analytics/carriers" : `${altBase}${path}`;
+        try {
+          response = await fetch(fallbackUrl, {
+            ...init,
+            signal: controller.signal,
+            headers: {
+              "Content-Type": "application/json",
+              "X-API-Token": API_TOKEN,
+              ...(init?.headers ?? {})
+            }
+          });
+        } catch {
+          throw networkErr;
+        }
       } else {
         throw networkErr;
       }

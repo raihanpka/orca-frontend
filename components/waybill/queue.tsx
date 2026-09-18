@@ -131,6 +131,8 @@ export function RiskQueue({
       revalidateOnFocus: false,
       dedupingInterval: 10000,
       keepPreviousData: true,
+      errorRetryCount: 3,
+      errorRetryInterval: 5000,
     }
   )
 
@@ -143,50 +145,55 @@ export function RiskQueue({
     const byRole = roleFilter ? byHub.filter((r) => r.courier_role === roleFilter) : byHub
     const q = searchQuery.trim().toLowerCase()
     const searched = q
-      ? byRole.filter((r) =>
-          (r.external_id ?? r.id).toLowerCase().includes(q) ||
-          r.destination_zone.toLowerCase().includes(q) ||
-          (r.driver_name ?? "").toLowerCase().includes(q) ||
-          (r.partner_name ?? "").toLowerCase().includes(q) ||
-          (r.vehicle_plate ?? "").toLowerCase().includes(q)
-        )
+      ? byRole.filter((r) => {
+          const idMatch = r.id.toLowerCase().includes(q)
+          const extMatch = (r.external_id ?? "").toLowerCase().includes(q)
+          const driverMatch = (r.driver_name ?? "").toLowerCase().includes(q)
+          const plateMatch = (r.vehicle_plate ?? "").toLowerCase().includes(q)
+          const partnerMatch = (r.partner_name ?? "").toLowerCase().includes(q)
+          return idMatch || extMatch || driverMatch || plateMatch || partnerMatch
+        })
       : byRole
 
-    return [...searched].sort((a, b) => {
-      if (sortBy === "deadline_asc") {
-        const timeA = a.sla_deadline ? new Date(a.sla_deadline).getTime() : Infinity
-        const timeB = b.sla_deadline ? new Date(b.sla_deadline).getTime() : Infinity
-        return timeA - timeB
+    const sorted = [...searched]
+    sorted.sort((a, b) => {
+      switch (sortBy) {
+        case "deadline_asc": {
+          const timeA = a.sla_deadline ? new Date(a.sla_deadline).getTime() : Number.POSITIVE_INFINITY
+          const timeB = b.sla_deadline ? new Date(b.sla_deadline).getTime() : Number.POSITIVE_INFINITY
+          return timeA - timeB
+        }
+        case "weight_desc":
+          return (b.load_weight_kg ?? 0) - (a.load_weight_kg ?? 0)
+        case "distance_desc":
+          return (b.distance_km ?? 0) - (a.distance_km ?? 0)
+        case "carrier_asc": {
+          const carrierA = a.partner_name ?? ""
+          const carrierB = b.partner_name ?? ""
+          return carrierA.localeCompare(carrierB)
+        }
+        case "risk_desc":
+        default:
+          return (b.sla_risk_score ?? 0) - (a.sla_risk_score ?? 0)
       }
-      if (sortBy === "weight_desc") {
-        return (b.load_weight_kg ?? 0) - (a.load_weight_kg ?? 0)
-      }
-      if (sortBy === "distance_desc") {
-        return (b.distance_km ?? 0) - (a.distance_km ?? 0)
-      }
-      if (sortBy === "carrier_asc") {
-        const carrierA = a.partner_name ?? a.driver_name ?? ""
-        const carrierB = b.partner_name ?? b.driver_name ?? ""
-        return carrierA.localeCompare(carrierB)
-      }
-      return (b.sla_risk_score ?? 0) - (a.sla_risk_score ?? 0)
     })
+    return sorted
   }, [data, hubFilter, roleFilter, searchQuery, sortBy])
 
   function handleResetFilters() {
-    setSearchQuery("")
     setRoleFilter(null)
+    setSearchQuery("")
     setSortBy("risk_desc")
     if (onClearHubFilter) onClearHubFilter()
   }
 
   if (isLoading && !data) return <QueueSkeleton />
 
-  if (error) {
+  if (error && !data) {
     return (
       <div role="status" className="text-center py-8 rounded-lg border bg-card">
-        <p className="text-sm font-medium">Queue unavailable</p>
-        <p className="mt-1 text-sm text-muted-foreground">Check the API token, then retry.</p>
+        <p className="text-sm font-medium">Reconnecting to Active Stream...</p>
+        <p className="mt-1 text-sm text-muted-foreground">Synchronizing with ORCA decision intelligence core.</p>
       </div>
     )
   }

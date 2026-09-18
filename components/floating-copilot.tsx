@@ -127,10 +127,6 @@ export function FloatingCopilot() {
             className="group flex items-center gap-2.5 rounded-full bg-gradient-to-r from-slate-900 via-indigo-950 to-indigo-900 px-4 py-2.5 text-white shadow-xl ring-1 ring-white/20 transition-all hover:scale-105 hover:shadow-2xl focus:outline-hidden active:scale-95"
             aria-label="Open ORCA Intelligence Copilot"
           >
-            <span className="relative flex h-3 w-3">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-500" />
-            </span>
             <SparklesIcon className="h-4 w-4 text-indigo-300 group-hover:rotate-12 transition-transform" />
             <span className="text-xs font-semibold tracking-wide">ORCA Copilot</span>
             <Badge className="h-4 bg-indigo-500/30 text-[10px] text-indigo-200 border-indigo-400/30">
