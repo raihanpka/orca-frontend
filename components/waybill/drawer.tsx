@@ -18,11 +18,12 @@ import { resolveCarrierAndDriver, formatHubName, toTitleCase, formatStatus } fro
 export function WaybillDrawer() {
   // Drawer shell mounted once, tabs fetch on open only.
   const selectedId = useWaybill((s) => s.selectedId)
+  const isDrawerOpen = useWaybill((s) => s.isDrawerOpen)
   const close = useWaybill((s) => s.close)
   const [tab, setTab] = useState("custody")
 
   return (
-    <Sheet open={selectedId !== null} onOpenChange={(isOpen) => { if (!isOpen) close() }}>
+    <Sheet open={isDrawerOpen && selectedId !== null} onOpenChange={(isOpen) => { if (!isOpen) close() }}>
       <SheetContent side="right" className="w-full sm:w-[780px] md:w-[840px] lg:w-[920px] max-w-[96vw] p-0 gap-0 border-l border-border/80 shadow-2xl">
         <SheetHeader className="p-4 pr-16 border-b bg-card/60">
           <div className="flex items-center justify-between">

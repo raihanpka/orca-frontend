@@ -4,6 +4,9 @@ import dynamic from "next/dynamic"
 import { useMemo, useSyncExternalStore } from "react"
 import useSWR from "swr"
 
+import { ArrowRightIcon, XIcon } from "lucide-react"
+
+import { Button } from "@/components/ui/button"
 import { apiFetch, type ActiveShipmentsResponse, type ShipmentDetail } from "@/lib/api"
 import { useWaybill } from "@/store/waybill"
 import { resolveCarrierAndDriver, toTitleCase } from "@/lib/utils"
@@ -54,6 +57,8 @@ export function RoomMap({
 }) {
   // Control Tower Map: clusters shipments by Driver/Vehicle and displays square fulfillment hubs.
   const open = useWaybill((s) => s.open)
+  const selectWaybill = useWaybill((s) => s.selectWaybill)
+  const close = useWaybill((s) => s.close)
   const selectedId = useWaybill((s) => s.selectedId)
   const nowMs = useSyncExternalStore(subscribeToTime, getTimeSnapshot, getServerSnapshot)
 
@@ -271,16 +276,121 @@ export function RoomMap({
   }
 
   return (
-    <RouteMap
-      points={points}
-      hubs={hubMarkers}
-      routeLine={activeRouteLine}
-      roadGeometry={routingData?.coordinates}
-      destinationPin={destinationPin}
-      focusPoint={focusPoint}
-      className="h-[360px] lg:h-[400px] w-full rounded-xl border border-border/80 shadow-xs"
-      onMarkerClick={open}
-      onHubClick={handleHubClick}
-    />
+    <div className="relative w-full overflow-hidden rounded-xl border border-border/80 shadow-xs">
+      <RouteMap
+        points={points}
+        hubs={hubMarkers}
+        routeLine={activeRouteLine}
+        roadGeometry={routingData?.coordinates}
+        destinationPin={destinationPin}
+        focusPoint={focusPoint}
+        className="h-[360px] lg:h-[400px] w-full"
+        onMarkerClick={selectWaybill}
+        onHubClick={handleHubClick}
+      />
+
+      {/* Floating Active Driver Navigation HUD Card (Uber and Locus style) */}
+      {selectedShipment ? (
+        <div className="absolute bottom-3 left-3 right-3 sm:right-auto sm:max-w-md z-[1000] bg-card/95 backdrop-blur-md border border-border/90 rounded-xl p-3 shadow-xl transition-all duration-200">
+          <div className="flex items-start justify-between gap-2 pb-2 border-b border-border/60">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="relative flex h-2.5 w-2.5 shrink-0">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
+              </span>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-xs font-bold text-foreground truncate">
+                    {resolveCarrierAndDriver(selectedShipment).driverName || "Courier Driver"}
+                  </span>
+                  <span className="font-mono text-[10px] text-muted-foreground">
+                    ({resolveCarrierAndDriver(selectedShipment).partnerName})
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 text-[10px] text-muted-foreground font-mono">
+                  <span>{selectedShipment.vehicle_plate || "B 1001 BES"}</span>
+                  <span>•</span>
+                  <span className="capitalize">{selectedShipment.vehicle_type?.replace(/_/g, " ")}</span>
+                  {selectedShipment.courier_batch_size && selectedShipment.courier_batch_size > 1 ? (
+                    <>
+                      <span>•</span>
+                      <span className="text-indigo-600 dark:text-indigo-400 font-semibold">
+                        {selectedShipment.courier_batch_size} Drops Tour
+                      </span>
+                    </>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => close()}
+              className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+              title="Close route overview"
+            >
+              <XIcon className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <div className="py-2 grid grid-cols-3 gap-1.5 text-center font-mono text-[11px]">
+            <div className="rounded-lg bg-muted/50 p-1.5 border border-border/40">
+              <span className="text-[9px] text-muted-foreground block">Destination</span>
+              <strong className="text-foreground text-[10px] truncate block">
+                {toTitleCase(selectedShipment.destination_zone) || "Customer"}
+              </strong>
+            </div>
+            <div className="rounded-lg bg-muted/50 p-1.5 border border-border/40">
+              <span className="text-[9px] text-muted-foreground block">OSRM Road</span>
+              <strong className="text-foreground">
+                {routingData?.distance_km ?? selectedShipment.distance_km ?? 8.5} km
+              </strong>
+            </div>
+            <div className="rounded-lg bg-muted/50 p-1.5 border border-border/40">
+              <span className="text-[9px] text-muted-foreground block">Live ETA</span>
+              <strong className="text-emerald-600 dark:text-emerald-400">
+                {destinationPin?.etaMin ?? 14} min
+              </strong>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 pt-1">
+            <div className="flex items-center gap-1.5">
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  (selectedShipment.sla_risk_score ?? 0) >= 70
+                    ? "bg-red-500"
+                    : (selectedShipment.sla_risk_score ?? 0) >= 35
+                    ? "bg-amber-500"
+                    : "bg-emerald-500"
+                }`}
+              />
+              <span className="text-[10px] font-mono text-muted-foreground">
+                SLA Risk:{" "}
+                <strong
+                  className={
+                    (selectedShipment.sla_risk_score ?? 0) >= 70
+                      ? "text-red-600 dark:text-red-400"
+                      : (selectedShipment.sla_risk_score ?? 0) >= 35
+                      ? "text-amber-600 dark:text-amber-400"
+                      : "text-emerald-600 dark:text-emerald-400"
+                  }
+                >
+                  {selectedShipment.sla_risk_score ? `${selectedShipment.sla_risk_score.toFixed(0)}%` : "Normal"}
+                </strong>
+              </span>
+            </div>
+
+            <Button
+              size="sm"
+              className="h-7 text-xs gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-medium shadow-xs"
+              onClick={() => open(selectedShipment.id)}
+            >
+              <span>View Waybill Detail</span>
+              <ArrowRightIcon className="h-3 w-3" />
+            </Button>
+          </div>
+        </div>
+      ) : null}
+    </div>
   )
 }
