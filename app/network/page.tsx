@@ -266,10 +266,10 @@ function HubTable() {
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/40 text-xs">
-              <TableHead className="pl-4 font-semibold">Facility Node</TableHead>
-              <TableHead className="text-right font-semibold">Inbound Load</TableHead>
-              <TableHead className="text-right font-semibold">Avg Dwell</TableHead>
-              <TableHead className="pr-4 text-right font-semibold">Status</TableHead>
+              <TableHead className="pl-4 font-bold text-foreground">Facility Node</TableHead>
+              <TableHead className="text-right font-bold text-foreground">Inbound Load</TableHead>
+              <TableHead className="text-right font-bold text-foreground">Avg Dwell</TableHead>
+              <TableHead className="pr-4 text-right font-bold text-foreground">Status</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -293,16 +293,10 @@ function HubTable() {
                   </TableCell>
                   <TableCell className="pr-4 text-right">
                     <Badge
-                      variant="outline"
-                      className={`text-[10px] font-semibold ${
-                        isHigh
-                          ? "border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-400"
-                          : isMed
-                          ? "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-400"
-                          : "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-400"
-                      }`}
+                      variant={isHigh ? "destructive" : isMed ? "secondary" : "outline"}
+                      className="text-[10px] font-medium"
                     >
-                      {isHigh ? "High Congestion" : isMed ? "Moderate" : "Optimal Flow"}
+                      {isHigh ? "High Congestion" : isMed ? "Moderate Queue" : "Optimal Flow"}
                     </Badge>
                   </TableCell>
                 </TableRow>
@@ -335,11 +329,11 @@ function CarrierFleetAllocation() {
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/40 text-xs">
-              <TableHead className="pl-4 font-semibold">Carrier Partner</TableHead>
-              <TableHead className="text-center font-semibold">Share</TableHead>
-              <TableHead className="text-right font-semibold">On-Time %</TableHead>
-              <TableHead className="text-right font-semibold">Active Runs</TableHead>
-              <TableHead className="pr-4 text-right font-semibold">Tier</TableHead>
+              <TableHead className="pl-4 font-bold text-foreground">Carrier Partner</TableHead>
+              <TableHead className="text-center font-bold text-foreground">Share</TableHead>
+              <TableHead className="text-right font-bold text-foreground">On-Time %</TableHead>
+              <TableHead className="text-right font-bold text-foreground">Active Runs</TableHead>
+              <TableHead className="pr-4 text-right font-bold text-foreground">Tier</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

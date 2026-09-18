@@ -283,13 +283,13 @@ export function RiskQueue({
         <div className="rounded-lg border bg-card">
           <Table>
             <TableHeader>
-              <TableRow>
-                <TableHead className="pl-4">Package / AWB</TableHead>
-                <TableHead>Courier & Vehicle</TableHead>
-                <TableHead>Route & Schedule</TableHead>
-                <TableHead>Risk</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right pr-4">Action</TableHead>
+              <TableRow className="bg-muted/40 text-xs">
+                <TableHead className="pl-4 font-bold text-foreground">Package / AWB</TableHead>
+                <TableHead className="font-bold text-foreground">Courier & Vehicle</TableHead>
+                <TableHead className="font-bold text-foreground">Route & Schedule</TableHead>
+                <TableHead className="font-bold text-foreground">Risk</TableHead>
+                <TableHead className="font-bold text-foreground">Status</TableHead>
+                <TableHead className="text-right pr-4 font-bold text-foreground">Action</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

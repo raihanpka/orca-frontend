@@ -92,7 +92,7 @@ export function SituationCharts() {
       <Card className="shadow-none">
         <CardHeader className="pb-2">
           <div className="flex items-center justify-between">
-            <CardTitle className="text-sm font-semibold tracking-tight">SLA Risk Composition</CardTitle>
+            <CardTitle className="text-sm font-bold tracking-tight text-foreground">SLA Risk Composition</CardTitle>
             <span className="text-xs font-mono text-muted-foreground">{totalShipments} Active Orders</span>
           </div>
         </CardHeader>
@@ -138,17 +138,21 @@ export function SituationCharts() {
                 </PieChart>
               </div>
               <div className="flex flex-col justify-center gap-2 text-xs flex-1">
-                {riskData.map((item) => (
-                  <div key={item.name} className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: item.color }} />
-                      <span className="text-muted-foreground">{item.name}</span>
+                {riskData.map((item) => {
+                  const pct = totalShipments > 0 ? Math.round((item.value / totalShipments) * 100) : 0
+                  return (
+                    <div key={item.name} className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
+                        <span className="font-medium text-muted-foreground">{item.name}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 font-mono">
+                        <span className="font-semibold">{item.value}</span>
+                        <span className="text-muted-foreground text-[10px]">({pct}%)</span>
+                      </div>
                     </div>
-                    <span className="font-mono font-medium">
-                      {item.value} ({Math.round((item.value / totalShipments) * 100)}%)
-                    </span>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             </div>
           )}
@@ -159,7 +163,7 @@ export function SituationCharts() {
       <Card className="shadow-none">
         <CardHeader className="pb-2">
           <div className="flex items-center justify-between">
-            <CardTitle className="text-sm font-semibold tracking-tight">Fleet Carbon by Fleet Mode</CardTitle>
+            <CardTitle className="text-sm font-bold tracking-tight text-foreground">Fleet Carbon by Fleet Mode</CardTitle>
             <span className="text-xs font-mono text-muted-foreground">{formatNumber(totalCo2, 1)} kg CO2e</span>
           </div>
         </CardHeader>
