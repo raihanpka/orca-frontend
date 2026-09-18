@@ -70,7 +70,7 @@ export function NotificationCenter() {
         ) : null}
       </SheetTrigger>
       <SheetContent side="right" className="w-full sm:max-w-md p-0 flex flex-col">
-        <SheetHeader className="p-4 border-b">
+        <SheetHeader className="p-4 pr-12 border-b">
           <div className="flex items-center justify-between">
             <SheetTitle className="text-base font-semibold">Operational Alerts</SheetTitle>
             <Badge variant={count > 0 ? "destructive" : "secondary"} className="text-xs">

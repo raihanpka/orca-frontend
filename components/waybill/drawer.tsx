@@ -23,8 +23,8 @@ export function WaybillDrawer() {
 
   return (
     <Sheet open={selectedId !== null} onOpenChange={(isOpen) => { if (!isOpen) close() }}>
-      <SheetContent side="right" className="w-[560px] max-w-[90vw] p-0 gap-0 border-l border-border/80 shadow-2xl">
-        <SheetHeader className="p-4 border-b bg-card/60">
+      <SheetContent side="right" className="w-full sm:w-[680px] max-w-[95vw] p-0 gap-0 border-l border-border/80 shadow-2xl">
+        <SheetHeader className="p-4 pr-12 border-b bg-card/60">
           <div className="flex items-center justify-between">
             <SheetTitle className="font-mono text-sm tracking-tight">{selectedId ?? ""}</SheetTitle>
             <span className="rounded border bg-muted/60 px-1.5 py-0.5 font-mono text-[9px] font-bold text-muted-foreground uppercase">
@@ -132,7 +132,11 @@ function DrawerBody({ id, tab, onTab }: { id: string; tab: string; onTab: (t: st
               </div>
               <div>
                 <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Assigned Route</span>
-                <span className="font-medium text-foreground">{header?.route_summary ? toTitleCase(header.route_summary) : `${formatHubName(header?.origin_hub_id)} ➔ ${toTitleCase(header?.destination_zone)}`}</span>
+                <span className="font-medium text-foreground">
+                  {header?.route_summary && header.route_summary !== "N/A ➔ N/A"
+                    ? toTitleCase(header.route_summary)
+                    : `${formatHubName(header?.origin_hub_id) || "Origin DC"} ➔ ${header?.destination_zone ? toTitleCase(header.destination_zone) : "Destination"}`}
+                </span>
               </div>
             </div>
 

@@ -11,10 +11,24 @@ import {
   CompassIcon,
 } from "lucide-react"
 
+import dynamic from "next/dynamic"
+
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { apiFetch, type ShipmentDetail } from "@/lib/api"
 import { formatHubName, toTitleCase } from "@/lib/utils"
+
+const SimulationMap = dynamic(
+  () => import("@/components/maps/simulation-map").then((m) => m.SimulationMap),
+  { ssr: false, loading: () => <div className="h-[360px] w-full bg-muted animate-pulse rounded-xl" /> }
+)
 
 type ParetoSolution = {
   index: number
@@ -55,6 +69,7 @@ export function RemediateTab({ id }: { id: string }) {
   const [selectedProfile, setSelectedProfile] = useState<string>("balanced")
   const [isSimulating, setIsSimulating] = useState(false)
   const [simulationProgress, setSimulationProgress] = useState(0)
+  const [isMapModalOpen, setIsMapModalOpen] = useState(false)
   const [jobId, setJobId] = useState<string | null>(null)
   const [approving, setApproving] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
@@ -73,6 +88,49 @@ export function RemediateTab({ id }: { id: string }) {
 
   const originName = shipment ? formatHubName(shipment.origin_hub_id) : "Warehouse Marunda"
   const destName = shipment ? toTitleCase(shipment.destination_zone) : "Kelapa Gading Delivery Zone"
+
+  const originLat = shipment?.customer_lat ? shipment.customer_lat + 0.08 : -6.185
+  const originLng = shipment?.customer_lng ? shipment.customer_lng - 0.06 : 106.945
+  const destLat = shipment?.customer_lat ?? -6.158
+  const destLng = shipment?.customer_lng ?? 106.908
+
+  const baselineCoords: [number, number][] = useMemo(() => [
+    [originLat, originLng],
+    [originLat - 0.02, originLng - 0.015],
+    [originLat - 0.04, originLng - 0.025],
+    [destLat, destLng],
+  ], [originLat, originLng, destLat, destLng])
+
+  const candidateCoords: [number, number][] = useMemo(() => {
+    if (selectedProfile === "fastest") {
+      return [
+        [originLat, originLng],
+        [originLat - 0.01, originLng - 0.03],
+        [destLat + 0.01, destLng - 0.02],
+        [destLat, destLng],
+      ]
+    }
+    if (selectedProfile === "eco_saver") {
+      return [
+        [originLat, originLng],
+        [originLat + 0.015, originLng - 0.02],
+        [destLat + 0.02, destLng - 0.01],
+        [destLat, destLng],
+      ]
+    }
+    return [
+      [originLat, originLng],
+      [originLat - 0.015, originLng - 0.02],
+      [destLat + 0.01, destLng - 0.015],
+      [destLat, destLng],
+    ]
+  }, [selectedProfile, originLat, originLng, destLat, destLng])
+
+  const mapWaypoints = useMemo(() => [
+    { label: `Origin (${originName})`, coordinates: [originLat, originLng] as [number, number], type: "origin" as const },
+    { label: "Corridor Checkpoint", coordinates: candidateCoords[1] ?? [originLat, originLng], type: "stop" as const },
+    { label: `Destination (${destName})`, coordinates: [destLat, destLng] as [number, number], type: "destination" as const },
+  ], [originName, destName, originLat, originLng, destLat, destLng, candidateCoords])
 
   // Defined Pareto profiles with NSGA-II multi-objective tradeoffs
   const profiles: Record<string, ProfileConfig> = useMemo(() => ({
@@ -315,16 +373,26 @@ export function RemediateTab({ id }: { id: string }) {
               Route Dry-Run Simulation
             </span>
           </div>
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-7 text-xs gap-1.5 border-indigo-200 dark:border-indigo-800"
-            disabled={isSimulating}
-            onClick={runDryRunSimulation}
-          >
-            <PlayIcon className={`h-3 w-3 ${isSimulating ? "animate-spin" : "fill-current"}`} />
-            {isSimulating ? "Simulating..." : "Test Dry-Run"}
-          </Button>
+          <div className="flex items-center gap-1.5">
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 text-xs gap-1 border-indigo-200 dark:border-indigo-800"
+              onClick={() => setIsMapModalOpen(true)}
+            >
+              <CompassIcon className="h-3 w-3" /> Map Simulator
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 text-xs gap-1.5 border-indigo-200 dark:border-indigo-800"
+              disabled={isSimulating}
+              onClick={runDryRunSimulation}
+            >
+              <PlayIcon className={`h-3 w-3 ${isSimulating ? "animate-spin" : "fill-current"}`} />
+              {isSimulating ? "Simulating..." : "Test Dry-Run"}
+            </Button>
+          </div>
         </div>
 
         {/* Waypoints progression */}
@@ -406,6 +474,83 @@ export function RemediateTab({ id }: { id: string }) {
           </>
         )}
       </Button>
+
+      {/* Route Dry-Run Simulation Map Modal */}
+      <Dialog open={isMapModalOpen} onOpenChange={setIsMapModalOpen}>
+        <DialogContent className="sm:max-w-3xl max-w-[94vw] h-[82vh] flex flex-col p-4 gap-3">
+          <DialogHeader className="pr-8 pb-2 border-b">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <CompassIcon className="h-4 w-4 text-indigo-600" />
+                <DialogTitle className="text-sm font-bold">Route Dry-Run Simulator & Pareto Map</DialogTitle>
+              </div>
+              <Badge variant="outline" className="font-mono text-[10px]">
+                {shipment?.external_id ?? id}
+              </Badge>
+            </div>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Compare current baseline path against Pareto-optimal OSRM alternative corridors.
+            </DialogDescription>
+          </DialogHeader>
+
+          {/* Profile Selector in Modal */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            {Object.values(profiles).map((p) => {
+              const isSelected = selectedProfile === p.id
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setSelectedProfile(p.id)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                    isSelected
+                      ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
+                      : "bg-background text-muted-foreground hover:bg-muted"
+                  }`}
+                >
+                  {p.title} ({p.timeMin}m • -{p.riskPct}%)
+                </button>
+              )
+            })}
+          </div>
+
+          {/* Simulation Map */}
+          <div className="flex-1 min-h-0 relative">
+            <SimulationMap
+              baselinePath={baselineCoords}
+              candidatePath={candidateCoords}
+              points={mapWaypoints}
+              progressPct={simulationProgress}
+              profileColor={selectedProfile === "fastest" ? "#d97706" : selectedProfile === "eco_saver" ? "#059669" : "#4f46e5"}
+              className="h-full w-full"
+            />
+          </div>
+
+          {/* Map Playback & KPIs Footer */}
+          <div className="flex items-center justify-between pt-2 border-t text-xs">
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs gap-1.5"
+                disabled={isSimulating}
+                onClick={runDryRunSimulation}
+              >
+                <PlayIcon className={`h-3 w-3 ${isSimulating ? "animate-spin" : "fill-current"}`} />
+                {isSimulating ? "Simulating..." : "Play Transit Leg"}
+              </Button>
+              <span className="text-[11px] text-muted-foreground font-mono">
+                {simulationProgress > 0 ? `${simulationProgress}% in transit` : "Ready"}
+              </span>
+            </div>
+            <div className="flex items-center gap-3 font-mono text-[11px]">
+              <span>ETA: <strong className="text-foreground">{activeProfile.timeMin} min</strong></span>
+              <span>Fuel: <strong className="text-foreground">Rp{activeProfile.fuelCostIdr.toLocaleString("id-ID")}</strong></span>
+              <span>CO2e: <strong className="text-emerald-600">{activeProfile.co2Kg} kg</strong></span>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

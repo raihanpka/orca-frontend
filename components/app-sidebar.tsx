@@ -17,7 +17,6 @@ import {
 import {
   RadioIcon,
   WarehouseIcon,
-  BotIcon,
 } from "lucide-react"
 
 const data = {
@@ -36,11 +35,6 @@ const data = {
       title: "Hub Operations & Insights",
       url: "/network",
       icon: <WarehouseIcon />,
-    },
-    {
-      title: "Dispatch Copilot",
-      url: "/copilot",
-      icon: <BotIcon />,
     },
   ],
 }

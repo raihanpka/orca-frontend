@@ -2,7 +2,7 @@
 
 import { useMemo } from "react"
 import useSWR from "swr"
-import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts"
+import { Cell, Pie, PieChart, Tooltip } from "recharts"
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { apiFetch, type ActiveShipmentsResponse, type CarbonAnalytics } from "@/lib/api"
@@ -89,37 +89,35 @@ export function SituationCharts() {
             </div>
           ) : (
             <div className="flex items-center gap-4">
-              <div className="h-[180px] w-[180px] shrink-0">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Tooltip
-                      content={({ active, payload }) => {
-                        if (active && payload && payload.length) {
-                          const data = payload[0].payload
-                          return (
-                            <div className="rounded-md border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-sm">
-                              <span className="font-medium">{data.name}:</span> {data.value} shipments
-                            </div>
-                          )
-                        }
-                        return null
-                      }}
-                    />
-                    <Pie
-                      data={riskData}
-                      dataKey="value"
-                      nameKey="name"
-                      innerRadius={50}
-                      outerRadius={75}
-                      paddingAngle={3}
-                      stroke="none"
-                    >
-                      {riskData.map((entry, index) => (
-                        <Cell key={`cell-risk-${index}`} fill={entry.color} />
-                      ))}
-                    </Pie>
-                  </PieChart>
-                </ResponsiveContainer>
+              <div className="h-[180px] w-[180px] shrink-0 flex items-center justify-center">
+                <PieChart width={180} height={180}>
+                  <Tooltip
+                    content={({ active, payload }) => {
+                      if (active && payload && payload.length) {
+                        const data = payload[0].payload
+                        return (
+                          <div className="rounded-md border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-sm">
+                            <span className="font-medium">{data.name}:</span> {data.value} shipments
+                          </div>
+                        )
+                      }
+                      return null
+                    }}
+                  />
+                  <Pie
+                    data={riskData}
+                    dataKey="value"
+                    nameKey="name"
+                    innerRadius={50}
+                    outerRadius={75}
+                    paddingAngle={3}
+                    stroke="none"
+                  >
+                    {riskData.map((entry, index) => (
+                      <Cell key={`cell-risk-${index}`} fill={entry.color} />
+                    ))}
+                  </Pie>
+                </PieChart>
               </div>
               <div className="flex flex-col justify-center gap-2 text-xs flex-1">
                 {riskData.map((item) => (
@@ -154,37 +152,35 @@ export function SituationCharts() {
             </div>
           ) : (
             <div className="flex items-center gap-4">
-              <div className="h-[180px] w-[180px] shrink-0">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Tooltip
-                      content={({ active, payload }) => {
-                        if (active && payload && payload.length) {
-                          const data = payload[0].payload
-                          return (
-                            <div className="rounded-md border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-sm">
-                              <span className="font-medium">{data.name}:</span> {data.value} kg CO2e
-                            </div>
-                          )
-                        }
-                        return null
-                      }}
-                    />
-                    <Pie
-                      data={vehicleCarbonData}
-                      dataKey="value"
-                      nameKey="name"
-                      innerRadius={50}
-                      outerRadius={75}
-                      paddingAngle={3}
-                      stroke="none"
-                    >
-                      {vehicleCarbonData.map((entry, index) => (
-                        <Cell key={`cell-carbon-${index}`} fill={entry.color} />
-                      ))}
-                    </Pie>
-                  </PieChart>
-                </ResponsiveContainer>
+              <div className="h-[180px] w-[180px] shrink-0 flex items-center justify-center">
+                <PieChart width={180} height={180}>
+                  <Tooltip
+                    content={({ active, payload }) => {
+                      if (active && payload && payload.length) {
+                        const data = payload[0].payload
+                        return (
+                          <div className="rounded-md border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-sm">
+                            <span className="font-medium">{data.name}:</span> {data.value} kg CO2e
+                          </div>
+                        )
+                      }
+                      return null
+                    }}
+                  />
+                  <Pie
+                    data={vehicleCarbonData}
+                    dataKey="value"
+                    nameKey="name"
+                    innerRadius={50}
+                    outerRadius={75}
+                    paddingAngle={3}
+                    stroke="none"
+                  >
+                    {vehicleCarbonData.map((entry, index) => (
+                      <Cell key={`cell-carbon-${index}`} fill={entry.color} />
+                    ))}
+                  </Pie>
+                </PieChart>
               </div>
               <div className="flex flex-col justify-center gap-2 text-xs flex-1">
                 {vehicleCarbonData.map((item) => (

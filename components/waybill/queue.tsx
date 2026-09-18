@@ -45,9 +45,11 @@ const ShipmentRow = memo(function ShipmentRow({ shipment }: { shipment: Shipment
     ? "Linehaul"
     : "Last-Mile"
 
-  const routeFormatted = shipment.route_summary
+  const originName = formatHubName(shipment.origin_hub_id) || "Origin DC"
+  const destName = shipment.destination_zone ? toTitleCase(shipment.destination_zone) : "Destination"
+  const routeFormatted = (shipment.route_summary && shipment.route_summary !== "N/A ➔ N/A")
     ? toTitleCase(shipment.route_summary)
-    : `${formatHubName(shipment.origin_hub_id)} ➔ ${toTitleCase(shipment.destination_zone)}`
+    : `${originName} ➔ ${destName}`
 
   return (
     <TableRow
@@ -133,6 +135,7 @@ export function RiskQueue({
   )
 
   const [roleFilter, setRoleFilter] = useState<string | null>(null)
+  const [sortBy, setSortBy] = useState<"risk_desc" | "deadline_asc" | "weight_desc" | "distance_desc" | "carrier_asc">("risk_desc")
 
   const rows = useMemo(() => {
     const all = data?.shipments ?? []
@@ -148,12 +151,32 @@ export function RiskQueue({
           (r.vehicle_plate ?? "").toLowerCase().includes(q)
         )
       : byRole
-    return [...searched].sort((a, b) => (b.sla_risk_score ?? 0) - (a.sla_risk_score ?? 0))
-  }, [data, hubFilter, roleFilter, searchQuery])
+
+    return [...searched].sort((a, b) => {
+      if (sortBy === "deadline_asc") {
+        const timeA = a.sla_deadline ? new Date(a.sla_deadline).getTime() : Infinity
+        const timeB = b.sla_deadline ? new Date(b.sla_deadline).getTime() : Infinity
+        return timeA - timeB
+      }
+      if (sortBy === "weight_desc") {
+        return (b.load_weight_kg ?? 0) - (a.load_weight_kg ?? 0)
+      }
+      if (sortBy === "distance_desc") {
+        return (b.distance_km ?? 0) - (a.distance_km ?? 0)
+      }
+      if (sortBy === "carrier_asc") {
+        const carrierA = a.partner_name ?? a.driver_name ?? ""
+        const carrierB = b.partner_name ?? b.driver_name ?? ""
+        return carrierA.localeCompare(carrierB)
+      }
+      return (b.sla_risk_score ?? 0) - (a.sla_risk_score ?? 0)
+    })
+  }, [data, hubFilter, roleFilter, searchQuery, sortBy])
 
   function handleResetFilters() {
     setSearchQuery("")
     setRoleFilter(null)
+    setSortBy("risk_desc")
     if (onClearHubFilter) onClearHubFilter()
   }
 
@@ -168,11 +191,11 @@ export function RiskQueue({
     )
   }
 
-  const isFiltered = Boolean(hubFilter || roleFilter || searchQuery.trim())
+  const isFiltered = Boolean(hubFilter || roleFilter || searchQuery.trim() || sortBy !== "risk_desc")
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-col sm:flex-row gap-2">
+      <div className="flex flex-col md:flex-row gap-2">
         <div className="relative flex-1">
           <SearchIcon className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden />
           <Input
@@ -183,29 +206,49 @@ export function RiskQueue({
             onChange={(e) => setSearchQuery(e.target.value)}
           />
         </div>
-        <div className="flex items-center gap-1 shrink-0 overflow-x-auto">
-          {[
-            { label: "All Roles", value: null },
-            { label: "Last-Mile", value: "LAST_MILE" },
-            { label: "Linehaul", value: "LINEHAUL" },
-            { label: "Pick-Up", value: "FIRST_MILE" },
-          ].map((item) => {
-            const isSelected = roleFilter === item.value
-            return (
-              <button
-                key={item.label}
-                type="button"
-                onClick={() => setRoleFilter(isSelected ? null : item.value)}
-                className={`px-2.5 py-1 text-xs rounded border transition-colors ${
-                  isSelected
-                    ? "bg-foreground text-background font-medium border-foreground"
-                    : "bg-background text-muted-foreground hover:bg-muted"
-                }`}
-              >
-                {item.label}
-              </button>
-            )
-          })}
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 overflow-x-auto">
+            {[
+              { label: "All Roles", value: null },
+              { label: "Last-Mile", value: "LAST_MILE" },
+              { label: "Linehaul", value: "LINEHAUL" },
+              { label: "Pick-Up", value: "FIRST_MILE" },
+            ].map((item) => {
+              const isSelected = roleFilter === item.value
+              return (
+                <button
+                  key={item.label}
+                  type="button"
+                  onClick={() => setRoleFilter(isSelected ? null : item.value)}
+                  className={`px-2.5 py-1 text-xs rounded border transition-colors ${
+                    isSelected
+                      ? "bg-foreground text-background font-medium border-foreground"
+                      : "bg-background text-muted-foreground hover:bg-muted"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              )
+            })}
+          </div>
+          <div className="flex items-center gap-1.5 pl-1 border-l">
+            <label htmlFor="queue-sort-select" className="text-[11px] text-muted-foreground whitespace-nowrap font-medium">
+              Sort:
+            </label>
+            <select
+              id="queue-sort-select"
+              aria-label="Sort shipments"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+              className="h-7.5 rounded border border-input bg-background px-2 py-0.5 text-xs text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
+            >
+              <option value="risk_desc">SLA Delay Risk (Highest)</option>
+              <option value="deadline_asc">SLA Deadline (Urgent)</option>
+              <option value="weight_desc">Cargo Weight (Heaviest)</option>
+              <option value="distance_desc">Trip Distance (Farthest)</option>
+              <option value="carrier_asc">Courier / Partner (A-Z)</option>
+            </select>
+          </div>
         </div>
       </div>
 

@@ -63,6 +63,11 @@ export type ShipmentDetail = {
     emission_factor: number | null;
     glec_version: string | null;
   } | null;
+  sla_risk_score?: number | null;
+  delay_probability?: number | null;
+  predicted_delay_hours?: number | null;
+  inference_time_ms?: number | null;
+  model_version?: string | null;
   active_manifest?: {
     id: string;
     external_id?: string | null;
@@ -94,6 +99,7 @@ export type PredictionDetail = {
   sla_risk_score: number;
   predicted_delay_hours: number;
   model_version: string;
+  inference_time_ms?: number;
   shap_contributions: ShapContribution[];
   intervention_options: string[];
 };
@@ -176,15 +182,33 @@ export async function apiFetch<T>(path: string, init?: RequestInit, timeoutMs = 
   const localBase = "http://localhost:8010";
 
   try {
-    let response = await fetch(`${API_BASE}${path}`, {
-      ...init,
-      signal: controller.signal,
-      headers: {
-        "Content-Type": "application/json",
-        "X-API-Token": API_TOKEN,
-        ...(init?.headers ?? {})
+    let response: Response;
+    try {
+      response = await fetch(`${API_BASE}${path}`, {
+        ...init,
+        signal: controller.signal,
+        headers: {
+          "Content-Type": "application/json",
+          "X-API-Token": API_TOKEN,
+          ...(init?.headers ?? {})
+        }
+      });
+    } catch (networkErr) {
+      if (typeof window !== "undefined" && API_BASE !== localBase) {
+        const fallbackUrl = path === "/analytics/carriers" ? "/api/analytics/carriers" : `${localBase}${path}`;
+        response = await fetch(fallbackUrl, {
+          ...init,
+          signal: controller.signal,
+          headers: {
+            "Content-Type": "application/json",
+            "X-API-Token": API_TOKEN,
+            ...(init?.headers ?? {})
+          }
+        });
+      } else {
+        throw networkErr;
       }
-    });
+    }
 
     // If remote returns 404, fallback to local gateway or Next.js internal API route
     if (response.status === 404 && typeof window !== "undefined") {

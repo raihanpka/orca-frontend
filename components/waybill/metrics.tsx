@@ -66,16 +66,17 @@ export function MetricStrip() {
       <MetricCard
         label="Carbon Footprint"
         value={`${formatNumber(totalCo2, 1)} kg`}
-        hint={`GLEC ${carbon?.glec_version ?? "3.0"} emission scope`}
+        hint={`Scope 3 (${formatNumber(avoidedCo2, 1)} kg avoided)`}
         icon={<LeafIcon className="h-3.5 w-3.5 text-emerald-500" />}
         badge="GLEC V3"
       />
       <MetricCard
-        label="Avoided Penalties"
+        label="Avoided SLA Penalties"
         value={`Rp ${avoidedPenalties.toLocaleString("id-ID")}`}
-        hint={`${formatNumber(avoidedCo2, 1)} kg CO2e saved`}
+        hint={`Rp 45k / breach (${highRisk} critical saved)`}
         icon={<CoinsIcon className="h-3.5 w-3.5 text-cyan-500" />}
-        badge="ROI"
+        badge="3PL SLA"
+        tooltip="Calculated from standard Indonesian 3PL late-delivery breach penalties (Rp 45.000 per order) prevented by early NSGA-II reroute dispatch."
       />
     </div>
   )
@@ -88,6 +89,7 @@ function MetricCard({
   tone,
   icon,
   badge,
+  tooltip,
 }: {
   label: string
   value: string
@@ -95,9 +97,13 @@ function MetricCard({
   tone?: string
   icon?: React.ReactNode
   badge?: string
+  tooltip?: string
 }) {
   return (
-    <div className="flex flex-col justify-between rounded-lg border bg-card/75 p-3.5 shadow-2xs backdrop-blur-xs transition-colors hover:border-border/80">
+    <div
+      title={tooltip}
+      className="flex flex-col justify-between rounded-lg border bg-card/75 p-3.5 shadow-2xs backdrop-blur-xs transition-colors hover:border-border/80"
+    >
       <div className="flex items-center justify-between gap-1 text-[11px] font-medium text-muted-foreground">
         <span className="flex items-center gap-1.5 truncate">
           {icon}
@@ -131,12 +137,17 @@ export function PendingDecisions() {
   )
 
   async function acknowledge(alertId: string, shipmentId: string) {
-    await apiFetch(`/alerts/${alertId}/acknowledge`, {
-      method: "POST",
-      body: JSON.stringify({ acknowledged_by: "dispatcher" }),
-    })
+    // Open waybill drawer immediately so dispatcher inspects parcel without blocking on network.
     open(shipmentId)
-    await mutate("/alerts/recent")
+    try {
+      await apiFetch(`/alerts/${alertId}/acknowledge`, {
+        method: "POST",
+        body: JSON.stringify({ acknowledged_by: "dispatcher" }),
+      })
+      await mutate("/alerts/recent")
+    } catch {
+      // Best-effort acknowledgment suppresses transient network errors
+    }
   }
 
   const pending = (data?.alerts ?? []).filter((a) => a.status === "open" && a.sla_risk_score >= 70).slice(0, 3)

@@ -63,7 +63,6 @@ export function RouteMap({points, routeLine, className, focusPoint, onMarkerClic
             <Polyline positions={finalLine} pathOptions={{color: "#2563eb", weight: 3, opacity: 0.85}} />
           ) : null}
           {points.map((point, index) => {
-            const isCritical = point.tone === "high"
             return (
               <Marker
                 key={point.id ?? `${point.label}-${index}`}
@@ -75,7 +74,7 @@ export function RouteMap({points, routeLine, className, focusPoint, onMarkerClic
                   direction="top"
                   offset={[0, -14]}
                   opacity={1}
-                  permanent={isCritical}
+                  permanent={false}
                   className="font-mono text-[11px] shadow-sm"
                 >
                   {point.label}
