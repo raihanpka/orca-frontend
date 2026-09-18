@@ -31,7 +31,7 @@ export default function ControlTowerPage() {
 
       {/* Primary Landscape Operations Map */}
       <div className="w-full">
-        <RoomMap hubFilter={hubFilter} />
+        <RoomMap hubFilter={hubFilter} onSelectHub={setHubFilter} />
       </div>
 
       {/* Telemetry Metrics & Pending Actions */}

@@ -126,12 +126,6 @@ export function RemediateTab({ id }: { id: string }) {
     ]
   }, [selectedProfile, originLat, originLng, destLat, destLng])
 
-  const mapWaypoints = useMemo(() => [
-    { label: `Origin (${originName})`, coordinates: [originLat, originLng] as [number, number], type: "origin" as const },
-    { label: "Corridor Checkpoint", coordinates: candidateCoords[1] ?? [originLat, originLng], type: "stop" as const },
-    { label: `Destination (${destName})`, coordinates: [destLat, destLng] as [number, number], type: "destination" as const },
-  ], [originName, destName, originLat, originLng, destLat, destLng, candidateCoords])
-
   // Defined Pareto profiles with NSGA-II multi-objective tradeoffs
   const profiles: Record<string, ProfileConfig> = useMemo(() => ({
     balanced: {
@@ -179,6 +173,16 @@ export function RemediateTab({ id }: { id: string }) {
   }), [originName, destName])
 
   const activeProfile = profiles[selectedProfile] || profiles.balanced
+
+  const mapWaypoints = useMemo(() => {
+    const wps = activeProfile.waypoints
+    return [
+      { label: wps[0] || `Origin (${originName})`, coordinates: [originLat, originLng] as [number, number], type: "origin" as const },
+      { label: wps[1] || "Waypoint 1", coordinates: candidateCoords[1] ?? [originLat, originLng], type: "stop" as const },
+      { label: wps[2] || "Waypoint 2", coordinates: candidateCoords[2] ?? [destLat, destLng], type: "stop" as const },
+      { label: wps[3] || `Destination (${destName})`, coordinates: [destLat, destLng] as [number, number], type: "destination" as const },
+    ]
+  }, [activeProfile, originName, destName, originLat, originLng, destLat, destLng, candidateCoords])
 
   // Trigger simulated dry-run playback
   function runDryRunSimulation() {

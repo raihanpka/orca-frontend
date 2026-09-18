@@ -28,8 +28,14 @@ function getServerSnapshot() {
   return 0
 }
 
-export function RoomMap({ hubFilter }: { hubFilter: string | null }) {
-  // Control Tower Map: clusters shipments by Driver/Vehicle so ONE driver = ONE marker.
+export function RoomMap({
+  hubFilter,
+  onSelectHub,
+}: {
+  hubFilter: string | null
+  onSelectHub?: (hubId: string | null) => void
+}) {
+  // Control Tower Map: clusters shipments by Driver/Vehicle and displays square fulfillment hubs.
   const open = useWaybill((s) => s.open)
   const selectedId = useWaybill((s) => s.selectedId)
   const nowMs = useSyncExternalStore(subscribeToTime, getTimeSnapshot, getServerSnapshot)
@@ -148,13 +154,35 @@ export function RoomMap({ hubFilter }: { hubFilter: string | null }) {
     return found ? ([found.lng, found.lat] as [number, number]) : null
   }, [hubFilter, hubs])
 
+  const hubMarkers = useMemo(() => {
+    const rows = data?.shipments ?? []
+    return (hubs?.hubs ?? []).map((h) => {
+      const count = rows.filter((r) => r.origin_hub_id === h.id).length
+      return {
+        id: h.id,
+        name: h.name,
+        coordinates: [h.lng, h.lat] as [number, number],
+        activeShipmentCount: count,
+        isSelected: hubFilter === h.id,
+      }
+    })
+  }, [hubs, data, hubFilter])
+
+  function handleHubClick(hubId: string) {
+    if (onSelectHub) {
+      onSelectHub(hubFilter === hubId ? null : hubId)
+    }
+  }
+
   return (
     <RouteMap
       points={points}
+      hubs={hubMarkers}
       routeLine={activeRouteLine}
       focusPoint={focusPoint}
       className="h-[360px] lg:h-[400px] w-full rounded-xl border border-border/80 shadow-xs"
       onMarkerClick={open}
+      onHubClick={handleHubClick}
     />
   )
 }

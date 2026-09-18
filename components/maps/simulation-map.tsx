@@ -23,26 +23,30 @@ interface SimulationMapProps {
   className?: string
 }
 
-function createPinIcon(type: SimulationRoutePoint["type"]) {
-  // Generate distinct SVG marker glyph based on stop role.
-  let glyph = <MapPin size={12} strokeWidth={2.5} />
-  let bg = "#3b82f6"
-  let border = "#dbeafe"
+function createPinIcon(type: SimulationRoutePoint["type"], sequenceNumber: number, profileColor = "#4f46e5") {
+  // Generate distinct marker glyph with small sequence number for multi-stop order.
+  let glyph = <MapPin size={11} strokeWidth={2.5} />
+  let bg = profileColor
+  let border = "#ffffff"
+  const isSquare = type === "origin"
 
   if (type === "origin") {
-    glyph = <Warehouse size={12} strokeWidth={2.5} />
-    bg = "#1e293b"
-    border = "#cbd5e1"
+    glyph = <Warehouse size={11} strokeWidth={2.5} />
+    bg = "#0f172a"
+    border = "#94a3b8"
   } else if (type === "destination") {
-    glyph = <Flag size={12} strokeWidth={2.5} />
+    glyph = <Flag size={11} strokeWidth={2.5} />
     bg = "#059669"
     border = "#a7f3d0"
   }
 
   const svgStr = renderToStaticMarkup(glyph)
+  const borderRadius = isSquare ? "6px" : "9999px"
+  const numberBadge = `<span style="position:absolute;top:-6px;right:-7px;min-width:16px;height:16px;line-height:14px;padding:0 3px;background:#0f172a;color:#fff;border:1.5px solid #fff;border-radius:9999px;font-size:9px;font-weight:800;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.35)">${sequenceNumber}</span>`
+
   return L.divIcon({
     className: "",
-    html: `<div style="display:grid;place-items:center;width:24px;height:24px;border-radius:9999px;border:2px solid ${border};background:${bg};color:#fff;box-shadow:0 3px 8px rgba(0,0,0,.25)">${svgStr}</div>`,
+    html: `<div style="position:relative;width:24px;height:24px"><div style="display:grid;place-items:center;width:24px;height:24px;border-radius:${borderRadius};border:2px solid ${border};background:${bg};color:#fff;box-shadow:0 3px 8px rgba(0,0,0,.3)">${svgStr}</div>${numberBadge}</div>`,
     iconAnchor: [12, 12],
     iconSize: [24, 24],
   })
@@ -158,15 +162,15 @@ export function SimulationMap({
           />
         ) : null}
 
-        {/* Checkpoint Markers */}
+        {/* Checkpoint Markers with sequential priority numbers */}
         {points.map((pt, idx) => (
           <Marker
             key={`${pt.label}-${idx}`}
             position={pt.coordinates}
-            icon={createPinIcon(pt.type)}
+            icon={createPinIcon(pt.type, idx + 1, profileColor)}
           >
             <Tooltip direction="top" offset={[0, -12]} className="font-mono text-[10px]">
-              {pt.label}
+              Stop {idx + 1}: {pt.label}
             </Tooltip>
           </Marker>
         ))}
