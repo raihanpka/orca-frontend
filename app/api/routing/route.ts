@@ -33,6 +33,9 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "invalid coordinates format" }, { status: 400 })
   }
 
+  const altIndexParam = searchParams.get("alt_index")
+  const altIndex = altIndexParam ? Math.max(0, parseInt(altIndexParam, 10)) : 0
+
   // Assemble OSRM coordinate sequence (lng,lat format for OSRM)
   const coordList: string[] = [`${origLng},${origLat}`]
 
@@ -47,7 +50,7 @@ export async function GET(req: NextRequest) {
   }
   coordList.push(`${destLng},${destLat}`)
 
-  const osrmUrl = `${OSRM_BASE}/route/v1/driving/${coordList.join(";")}?overview=full&geometries=geojson`
+  const osrmUrl = `${OSRM_BASE}/route/v1/driving/${coordList.join(";")}?overview=full&geometries=geojson&alternatives=true`
 
   try {
     const res = await fetch(osrmUrl, {
@@ -55,34 +58,58 @@ export async function GET(req: NextRequest) {
       next: { revalidate: 3600 },
     })
 
-    if (!res.ok) {
-      throw new Error(`OSRM responded with status ${res.status}`)
-    }
-
-    const data = await res.json()
-    if (data.code === "Ok" && data.routes && data.routes.length > 0) {
-      const route = data.routes[0]
-      // OSRM GeoJSON gives [lng, lat], Leaflet requires [lat, lng]
-      const coordinates: [number, number][] = route.geometry.coordinates.map(
-        (c: [number, number]) => [c[1], c[0]]
-      )
-      return NextResponse.json(
-        {
-          code: "Ok",
-          coordinates,
-          distance_km: Number((route.distance / 1000).toFixed(2)),
-          duration_min: Number((route.duration / 60).toFixed(1)),
-          source: "osrm_cpp",
-        },
-        {
-          headers: {
-            "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
+    if (res.ok) {
+      const data = await res.json()
+      if (data.code === "Ok" && data.routes && data.routes.length > 0) {
+        const route = data.routes[altIndex] || data.routes[data.routes.length - 1] || data.routes[0]
+        // OSRM GeoJSON gives [lng, lat], Leaflet requires [lat, lng]
+        const coordinates: [number, number][] = route.geometry.coordinates.map(
+          (c: [number, number]) => [c[1], c[0]]
+        )
+        return NextResponse.json(
+          {
+            code: "Ok",
+            coordinates,
+            distance_km: Number((route.distance / 1000).toFixed(2)),
+            duration_min: Number((route.duration / 60).toFixed(1)),
+            source: "osrm_cpp",
           },
-        }
-      )
+          {
+            headers: {
+              "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
+            },
+          }
+        )
+      }
     }
   } catch {
-    // Graceful fallback to interpolated pathway if OSRM is unreachable
+    // If waypoints route failed, retry direct route on OSRM
+  }
+
+  // Fallback 1: Retry direct OSRM without intermediate waypoints
+  if (coordList.length > 2) {
+    try {
+      const directUrl = `${OSRM_BASE}/route/v1/driving/${origLng},${origLat};${destLng},${destLat}?overview=full&geometries=geojson&alternatives=true`
+      const directRes = await fetch(directUrl, { signal: AbortSignal.timeout(3000) })
+      if (directRes.ok) {
+        const directData = await directRes.json()
+        if (directData.code === "Ok" && directData.routes && directData.routes.length > 0) {
+          const route = directData.routes[altIndex] || directData.routes[directData.routes.length - 1] || directData.routes[0]
+          const coordinates: [number, number][] = route.geometry.coordinates.map(
+            (c: [number, number]) => [c[1], c[0]]
+          )
+          return NextResponse.json({
+            code: "Ok",
+            coordinates,
+            distance_km: Number((route.distance / 1000).toFixed(2)),
+            duration_min: Number((route.duration / 60).toFixed(1)),
+            source: "osrm_cpp_direct",
+          })
+        }
+      }
+    } catch {
+      // Fallback below
+    }
   }
 
   const fallbackCoords = interpolateFallback([origLat, origLng], [destLat, destLng])

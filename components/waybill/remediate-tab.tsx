@@ -180,15 +180,15 @@ export function RemediateTab({ id }: { id: string }) {
   const destName = shipment ? toTitleCase(shipment.destination_zone) : "Kelapa Gading Delivery Zone"
 
   const hubCoord = shipment?.origin_hub_id ? HUB_COORDINATES[shipment.origin_hub_id] : undefined
-  const originLat = hubCoord ? hubCoord[0] : (shipment?.customer_lat ? shipment.customer_lat + 0.08 : -6.185)
-  const originLng = hubCoord ? hubCoord[1] : (shipment?.customer_lng ? shipment.customer_lng - 0.06 : 106.945)
+  const originLat = shipment?.driver_current_lat ?? (hubCoord ? hubCoord[0] : (shipment?.customer_lat ? shipment.customer_lat - 0.03 : -6.185))
+  const originLng = shipment?.driver_current_lng ?? (hubCoord ? hubCoord[1] : (shipment?.customer_lng ? shipment.customer_lng - 0.03 : 106.945))
   const destLat = shipment?.customer_lat ?? -6.158
   const destLng = shipment?.customer_lng ?? 106.908
 
   const baselineCoords: [number, number][] = useMemo(() => [
     [originLat, originLng],
-    [originLat - 0.02, originLng - 0.015],
-    [originLat - 0.04, originLng - 0.025],
+    [originLat - 0.015, originLng - 0.01],
+    [destLat + 0.01, destLng - 0.01],
     [destLat, destLng],
   ], [originLat, originLng, destLat, destLng])
 
@@ -196,46 +196,38 @@ export function RemediateTab({ id }: { id: string }) {
     if (selectedProfile === "fastest") {
       return [
         [originLat, originLng],
-        [originLat - 0.01, originLng - 0.03],
-        [destLat + 0.01, destLng - 0.02],
+        [originLat - 0.01, originLng - 0.02],
+        [destLat + 0.01, destLng - 0.01],
         [destLat, destLng],
       ]
     }
     if (selectedProfile === "eco_saver") {
       return [
         [originLat, originLng],
-        [originLat + 0.015, originLng - 0.02],
-        [destLat + 0.02, destLng - 0.01],
+        [originLat + 0.01, originLng - 0.015],
+        [destLat + 0.015, destLng - 0.01],
         [destLat, destLng],
       ]
     }
     return [
       [originLat, originLng],
-      [originLat - 0.015, originLng - 0.02],
-      [destLat + 0.01, destLng - 0.015],
+      [originLat - 0.01, originLng - 0.015],
+      [destLat + 0.01, destLng - 0.01],
       [destLat, destLng],
     ]
   }, [selectedProfile, originLat, originLng, destLat, destLng])
 
   // Fetch real OSRM road geometry for baseline and candidate alternative
   const { data: baselineRouting } = useSWR<{ coordinates: [number, number][] }>(
-    originLat && destLat ? `/api/routing?origin=${originLat},${originLng}&destination=${destLat},${destLng}` : null,
+    originLat && destLat ? `/api/routing?origin=${originLat},${originLng}&destination=${destLat},${destLng}&alt_index=0` : null,
     internalFetch,
     { revalidateOnFocus: false, dedupingInterval: 60000 }
   )
 
-  const candidateWaypointsParam = useMemo(() => {
-    if (selectedProfile === "fastest") {
-      return `${(originLat - 0.01).toFixed(6)},${(originLng - 0.03).toFixed(6)};${(destLat + 0.01).toFixed(6)},${(destLng - 0.02).toFixed(6)}`
-    }
-    if (selectedProfile === "eco_saver") {
-      return `${(originLat + 0.015).toFixed(6)},${(originLng - 0.02).toFixed(6)};${(destLat + 0.02).toFixed(6)},${(destLng - 0.01).toFixed(6)}`
-    }
-    return `${(originLat - 0.015).toFixed(6)},${(originLng - 0.02).toFixed(6)};${(destLat + 0.01).toFixed(6)},${(destLng - 0.015).toFixed(6)}`
-  }, [selectedProfile, originLat, originLng, destLat, destLng])
+  const altIndex = selectedProfile === "fastest" ? 0 : selectedProfile === "eco_saver" ? 2 : 1
 
   const { data: candidateRouting } = useSWR<{ coordinates: [number, number][] }>(
-    originLat && destLat ? `/api/routing?origin=${originLat},${originLng}&destination=${destLat},${destLng}&waypoints=${candidateWaypointsParam}` : null,
+    originLat && destLat ? `/api/routing?origin=${originLat},${originLng}&destination=${destLat},${destLng}&alt_index=${altIndex}` : null,
     internalFetch,
     { revalidateOnFocus: false, dedupingInterval: 60000 }
   )
@@ -303,13 +295,19 @@ export function RemediateTab({ id }: { id: string }) {
 
   const mapWaypoints = useMemo(() => {
     const wps = activeProfile.waypoints
+    const p1 = activeCandidateCoords.length > 4
+      ? activeCandidateCoords[Math.floor(activeCandidateCoords.length * 0.33)]
+      : candidateCoords[1] ?? [originLat, originLng]
+    const p2 = activeCandidateCoords.length > 4
+      ? activeCandidateCoords[Math.floor(activeCandidateCoords.length * 0.66)]
+      : candidateCoords[2] ?? [destLat, destLng]
     return [
       { label: wps[0] || `Origin (${originName})`, coordinates: [originLat, originLng] as [number, number], type: "origin" as const },
-      { label: wps[1] || "Waypoint 1", coordinates: candidateCoords[1] ?? [originLat, originLng], type: "stop" as const },
-      { label: wps[2] || "Waypoint 2", coordinates: candidateCoords[2] ?? [destLat, destLng], type: "stop" as const },
+      { label: wps[1] || "Corridor Transit Point 1", coordinates: p1 as [number, number], type: "stop" as const },
+      { label: wps[2] || "Corridor Transit Point 2", coordinates: p2 as [number, number], type: "stop" as const },
       { label: wps[3] || `Destination (${destName})`, coordinates: [destLat, destLng] as [number, number], type: "destination" as const },
     ]
-  }, [activeProfile, originName, destName, originLat, originLng, destLat, destLng, candidateCoords])
+  }, [activeProfile, originName, destName, originLat, originLng, destLat, destLng, activeCandidateCoords, candidateCoords])
 
   // Trigger simulated dry-run playback
   function runDryRunSimulation() {

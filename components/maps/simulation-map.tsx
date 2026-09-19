@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect } from "react"
+import { useEffect, useMemo } from "react"
 import L from "leaflet"
 import { MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from "react-leaflet"
 import { renderToStaticMarkup } from "react-dom/server"
@@ -125,8 +125,12 @@ function FitMapBounds({ coordinates }: { coordinates: [number, number][] }) {
   // Adjust viewport bounding box to encompass all route coordinates.
   const map = useMap()
   useEffect(() => {
-    if (coordinates.length < 2) return
-    map.fitBounds(L.latLngBounds(coordinates), { padding: [35, 35], maxZoom: 14, duration: 1.0 })
+    if (!coordinates || coordinates.length < 2) return
+    try {
+      map.fitBounds(L.latLngBounds(coordinates), { padding: [35, 35], maxZoom: 14, animate: false })
+    } catch {
+      // Suppress animation race conditions during unmount
+    }
   }, [coordinates, map])
   return null
 }
@@ -140,7 +144,7 @@ export function SimulationMap({
   className,
 }: SimulationMapProps) {
   // Render interactive Leaflet map comparing baseline vs candidate routes.
-  const allCoords = [...baselinePath, ...candidatePath]
+  const allCoords = useMemo(() => [...baselinePath, ...candidatePath], [baselinePath, candidatePath])
   const center = candidatePath[0] ?? ([-6.2088, 106.8456] as [number, number])
 
   return (
