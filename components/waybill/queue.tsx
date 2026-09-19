@@ -22,8 +22,8 @@ function RiskBadge({ score }: { score: number | null | undefined }) {
   const high = score >= 70
   return (
     <span className="inline-flex items-center gap-1 text-xs font-medium">
-      {high ? <TriangleAlertIcon className="h-3 w-3 text-red-500" aria-hidden /> : null}
-      <span className={high ? "font-semibold text-red-600 dark:text-red-400" : "text-muted-foreground"}>
+      {high ? <TriangleAlertIcon className="h-3 w-3 text-destructive" aria-hidden /> : null}
+      <span className={high ? "font-semibold text-destructive" : "text-muted-foreground"}>
         {high ? "High" : "Low"} {formatNumber(score, 0)}
       </span>
     </span>
@@ -63,11 +63,11 @@ const ShipmentRow = memo(function ShipmentRow({ shipment }: { shipment: Shipment
       <TableCell className="space-y-0.5">
         <div className="flex items-center gap-1.5 text-xs font-medium">
           <span>{partnerAndDriver}</span>
-          <span className="inline-flex items-center rounded border px-1 py-0 text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <span className="inline-flex items-center rounded border border-primary/20 bg-primary/5 px-1 py-0 text-[9px] font-semibold uppercase tracking-wider text-primary">
             {roleBadge}
           </span>
           {batchCount > 1 ? (
-            <span className="inline-flex items-center justify-center rounded-full bg-neutral-900 px-1.5 py-0.2 text-[10px] font-bold text-white dark:bg-neutral-100 dark:text-neutral-900">
+            <span className="inline-flex items-center justify-center rounded-full bg-primary px-1.5 py-0.2 text-[10px] font-bold text-primary-foreground">
               {batchCount}
             </span>
           ) : null}
@@ -87,8 +87,8 @@ const ShipmentRow = memo(function ShipmentRow({ shipment }: { shipment: Shipment
       <TableCell className="text-right pr-4">
         <Button
           size="xs"
-          variant="ghost"
-          className="h-7 text-xs gap-1 text-muted-foreground hover:text-foreground"
+          variant="outline"
+          className="h-7 text-xs gap-1 border-primary/30 text-primary hover:bg-primary/10 hover:text-primary font-semibold transition-all active:scale-95"
           onClick={(e) => {
             e.stopPropagation()
             open(shipment.id)
@@ -227,10 +227,10 @@ export function RiskQueue({
                   key={item.label}
                   type="button"
                   onClick={() => setRoleFilter(isSelected ? null : item.value)}
-                  className={`px-2.5 py-1 text-xs rounded border transition-colors ${
+                  className={`px-2.5 py-1 text-xs rounded-md border font-medium transition-all select-none ${
                     isSelected
-                      ? "bg-foreground text-background font-medium border-foreground"
-                      : "bg-background text-muted-foreground hover:bg-muted"
+                      ? "bg-primary text-primary-foreground border-primary shadow-xs ring-1 ring-primary/40 font-semibold"
+                      : "bg-background text-muted-foreground hover:bg-primary/10 hover:text-primary hover:border-primary/30 border-border"
                   }`}
                 >
                   {item.label}

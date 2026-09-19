@@ -1,7 +1,7 @@
 "use client"
 
 import dynamic from "next/dynamic"
-import { useMemo, useSyncExternalStore } from "react"
+import { useEffect, useMemo, useSyncExternalStore } from "react"
 import useSWR from "swr"
 
 import { ArrowRightIcon, XIcon } from "lucide-react"
@@ -314,13 +314,21 @@ export function RoomMap({
     }
   }, [selectedShipment, routeParams, routingData])
 
-  // Straight-line fallback polyline shown while OSRM road geometry is loading
-  const activeRouteLine = useMemo<[number, number][] | undefined>(() => {
-    if (!routeParams) return undefined
-    const start: [number, number] = [routeParams.startLng, routeParams.startLat]
-    const dest: [number, number] = [routeParams.destLng, routeParams.destLat]
-    return [start, dest]
-  }, [routeParams])
+  // Prefetch OSRM road geometry for active couriers to make click selection instantaneous.
+  useEffect(() => {
+    if (typeof window === "undefined" || !points || points.length === 0) return
+    const timer = setTimeout(() => {
+      for (const p of points.slice(0, 10)) {
+        if (!p.id) continue
+        const ship = data?.shipments?.find((s) => s.id === p.id)
+        if (!ship || !ship.customer_lat || !ship.customer_lng) continue
+        const origin = `${p.coordinates[1]},${p.coordinates[0]}`
+        const dest = `${ship.customer_lat},${ship.customer_lng}`
+        fetch(`/api/routing?origin=${origin}&destination=${dest}`).catch(() => {})
+      }
+    }, 1000)
+    return () => clearTimeout(timer)
+  }, [points, data])
 
   const focusPoint = useMemo(() => {
     if (!hubFilter) return null
@@ -355,7 +363,6 @@ export function RoomMap({
       <RouteMap
         points={points}
         hubs={hubMarkers}
-        routeLine={activeRouteLine}
         roadGeometry={routingData?.coordinates}
         destinationPin={destinationPin}
         focusPoint={focusPoint}
@@ -459,7 +466,7 @@ export function RoomMap({
 
             <Button
               size="sm"
-              className="h-7 text-xs gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-medium shadow-xs"
+              className="h-7 text-xs gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground font-medium shadow-xs transition-all active:scale-95"
               onClick={() => open(selectedShipment.id)}
             >
               <span>View Waybill Detail</span>
