@@ -1,6 +1,7 @@
 "use client"
 
-import { useState } from "react"
+import { Suspense, useCallback, useEffect } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
 
 import { HubStrip } from "@/components/waybill/strips"
 import { MetricStrip, PendingDecisions } from "@/components/waybill/metrics"
@@ -8,12 +9,37 @@ import { RiskQueue } from "@/components/waybill/queue"
 import { RoomMap } from "@/components/waybill/room-map"
 import { SituationCharts } from "@/components/waybill/charts"
 import { useLiveStream } from "@/hooks/use-live-stream"
+import { useWaybill } from "@/store/waybill"
 
-export default function ControlTowerPage() {
-  // Control Tower owns hub filter state, queue and map derive from it locally.
-  const [hubFilter, setHubFilter] = useState<string | null>(null)
+function ControlTowerContent() {
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const waybillParam = searchParams.get("waybill")
+  const hubFilter = searchParams.get("hub")
+  const openDrawer = useWaybill((s) => s.open)
 
-  // Listen to live streaming SSE for real-time reactivity without browser refresh
+  // Synchronize drawer opening with waybill URL query param.
+  useEffect(() => {
+    if (waybillParam) {
+      openDrawer(waybillParam)
+    }
+  }, [waybillParam, openDrawer])
+
+  const handleSelectHub = useCallback(
+    (hubId: string | null) => {
+      const params = new URLSearchParams(searchParams.toString())
+      if (hubId) {
+        params.set("hub", hubId)
+      } else {
+        params.delete("hub")
+      }
+      const newUrl = params.toString() ? `/?${params.toString()}` : "/"
+      router.replace(newUrl, { scroll: false })
+    },
+    [router, searchParams]
+  )
+
+  // Listen to live streaming SSE for real-time reactivity without browser refresh.
   useLiveStream()
 
   return (
@@ -27,11 +53,11 @@ export default function ControlTowerPage() {
       </div>
 
       {/* Hub Selection Strip */}
-      <HubStrip hubFilter={hubFilter} onSelect={setHubFilter} />
+      <HubStrip hubFilter={hubFilter} onSelect={handleSelectHub} />
 
       {/* Primary Landscape Operations Map */}
       <div className="w-full">
-        <RoomMap hubFilter={hubFilter} onSelectHub={setHubFilter} />
+        <RoomMap hubFilter={hubFilter} onSelectHub={handleSelectHub} />
       </div>
 
       {/* Telemetry Metrics & Pending Actions */}
@@ -49,8 +75,16 @@ export default function ControlTowerPage() {
           <h2 className="text-base font-bold tracking-tight text-foreground">Active Waybill Stream</h2>
           <span className="text-xs font-medium text-muted-foreground">Sorted by SLA Delay Risk</span>
         </div>
-        <RiskQueue hubFilter={hubFilter} onClearHubFilter={() => setHubFilter(null)} />
+        <RiskQueue hubFilter={hubFilter} onClearHubFilter={() => handleSelectHub(null)} />
       </div>
     </div>
+  )
+}
+
+export default function ControlTowerPage() {
+  return (
+    <Suspense fallback={<div className="flex-1 p-6 animate-pulse bg-muted/20 min-h-screen" />}>
+      <ControlTowerContent />
+    </Suspense>
   )
 }

@@ -57,6 +57,13 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -79,72 +86,106 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  /* Surface & Canvas: Soft slate-50 backdrop makes crisp white cards elevate naturally */
+  --background: #F8FAFC;
+  --foreground: #0F172A;
+
+  /* Elevated Containers & Modals */
+  --card: #FFFFFF;
+  --card-foreground: #0F172A;
+  --popover: #FFFFFF;
+  --popover-foreground: #0F172A;
+
+  /* Primary Brand: Prestigious Deep Royal Navy (Blibli Enterprise Deep Blue) */
+  --primary: #0047BA;
+  --primary-foreground: #FFFFFF;
+
+  /* Secondary: Soft Arctic Ice Blue for pills & secondary actions with deep navy text */
+  --secondary: #E6EFFC;
+  --secondary-foreground: #003794;
+
+  /* Muted: Cool Neutral Slate for tab tracks, skeletons, and subtle headers */
+  --muted: #EEF2F6;
+  --muted-foreground: #5A6B82;
+
+  /* Accent: Ultra-soft Sky Mist for interactive hover feedback */
+  --accent: #F0F4FA;
+  --accent-foreground: #0047BA;
+
+  /* Semantic Status & Alert Colors (Standardized Tokens) */
+  --destructive: #EF4444;
+  --destructive-foreground: #FFFFFF;
+  --success: #10B981;
+  --success-foreground: #FFFFFF;
+  --warning: #F59E0B;
+  --warning-foreground: #FFFFFF;
+  --info: #0047BA;
+  --info-foreground: #FFFFFF;
+
+  /* Borders & Inputs: Subtle card borders vs distinct input boundaries */
+  --border: #E2E8F0;
+  --input: #CBD5E1;
+  --ring: #0047BA;
+
+  /* Data Visualization & Risk Spectrum */
+  --chart-1: #0047BA; /* Linehaul / Primary Deep Blue */
+  --chart-2: #10B981; /* Low Risk / Eco Fleet */
+  --chart-3: #F59E0B; /* Medium Risk / Warning */
+  --chart-4: #8B5CF6; /* Heavy Cargo / Multi-drop */
+  --chart-5: #EF4444; /* Critical SLA Breach */
+
+  --radius: 0.5rem;
+
+  /* Navigation & Sidebar Surfaces */
+  --sidebar: #FFFFFF;
+  --sidebar-foreground: #0F172A;
+  --sidebar-primary: #0047BA;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #F0F4FA;
+  --sidebar-accent-foreground: #0047BA;
+  --sidebar-border: #E2E8F0;
+  --sidebar-ring: #0047BA;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --background: #0B0F17;
+  --foreground: #F8FAFC;
+  --card: #111827;
+  --card-foreground: #F8FAFC;
+  --popover: #111827;
+  --popover-foreground: #F8FAFC;
+  --primary: #1D63D8;
+  --primary-foreground: #FFFFFF;
+  --secondary: #1E293B;
+  --secondary-foreground: #93C5FD;
+  --muted: #1A2234;
+  --muted-foreground: #94A3B8;
+  --accent: #1E2B45;
+  --accent-foreground: #60A5FA;
+  --destructive: #F87171;
+  --destructive-foreground: #FFFFFF;
+  --success: #34D399;
+  --success-foreground: #064E3B;
+  --warning: #FBBF24;
+  --warning-foreground: #78350F;
+  --info: #38BDF8;
+  --info-foreground: #082F49;
+  --border: #1E293B;
+  --input: #334155;
+  --ring: #2563EB;
+  --chart-1: #1D63D8;
+  --chart-2: #10B981;
+  --chart-3: #FBBF24;
+  --chart-4: #A78BFA;
+  --chart-5: #F87171;
+  --sidebar: #0D131F;
+  --sidebar-foreground: #F8FAFC;
+  --sidebar-primary: #1D63D8;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #1A2234;
+  --sidebar-accent-foreground: #60A5FA;
+  --sidebar-border: #1E293B;
+  --sidebar-ring: #2563EB;
 }
 
 @layer base {

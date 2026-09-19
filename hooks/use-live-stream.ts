@@ -25,8 +25,20 @@ export function useLiveStream(onEvent?: (event: LiveStreamEvent) => void) {
     es.addEventListener("prediction.updated", (e) => {
       try {
         const parsed = JSON.parse(e.data)
-        // Trigger non-blocking cache revalidation immediately across all subscribers
-        mutate("/shipments/active?limit=50")
+        // Optimistic cache mutation to avoid network roundtrips
+        mutate("/shipments/active?limit=50", (currentData: Record<string, unknown> | undefined) => {
+          if (!currentData || !Array.isArray(currentData.shipments)) return currentData
+          return {
+            ...currentData,
+            shipments: currentData.shipments.map((shipment: Record<string, unknown>) => {
+              if (shipment.id === parsed.shipment_id || shipment.external_id === parsed.waybill_id) {
+                return { ...shipment, delay_probability: parsed.delay_probability, sla_risk_score: parsed.sla_risk_score }
+              }
+              return shipment
+            })
+          }
+        }, { revalidate: false })
+        
         mutate((key) => typeof key === "string" && key.startsWith("/analytics/carbon"))
         if (onEvent) {
           onEvent({ event_type: "prediction.updated", ...parsed })
@@ -40,7 +52,11 @@ export function useLiveStream(onEvent?: (event: LiveStreamEvent) => void) {
       try {
         const parsed = JSON.parse(e.data)
         // Refresh alerts strip and shipments queue instantly
-        mutate("/alerts/recent")
+        mutate("/alerts/recent", (currentData: Record<string, unknown> | undefined) => {
+          if (!currentData || !Array.isArray(currentData.alerts)) return currentData
+          return { ...currentData, alerts: [parsed, ...currentData.alerts].slice(0, 50) }
+        }, { revalidate: false })
+        
         mutate("/shipments/active?limit=50")
         mutate((key) => typeof key === "string" && key.startsWith("/analytics/carbon"))
         if (onEvent) {
@@ -61,3 +77,4 @@ export function useLiveStream(onEvent?: (event: LiveStreamEvent) => void) {
     }
   }, [onEvent])
 }
+
