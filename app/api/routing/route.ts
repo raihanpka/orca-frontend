@@ -66,24 +66,38 @@ export async function GET(req: NextRequest) {
       const coordinates: [number, number][] = route.geometry.coordinates.map(
         (c: [number, number]) => [c[1], c[0]]
       )
-      return NextResponse.json({
-        code: "Ok",
-        coordinates,
-        distance_km: Number((route.distance / 1000).toFixed(2)),
-        duration_min: Number((route.duration / 60).toFixed(1)),
-        source: "osrm_cpp",
-      })
+      return NextResponse.json(
+        {
+          code: "Ok",
+          coordinates,
+          distance_km: Number((route.distance / 1000).toFixed(2)),
+          duration_min: Number((route.duration / 60).toFixed(1)),
+          source: "osrm_cpp",
+        },
+        {
+          headers: {
+            "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
+          },
+        }
+      )
     }
   } catch {
     // Graceful fallback to interpolated pathway if OSRM is unreachable
   }
 
   const fallbackCoords = interpolateFallback([origLat, origLng], [destLat, destLng])
-  return NextResponse.json({
-    code: "Fallback",
-    coordinates: fallbackCoords,
-    distance_km: 8.5,
-    duration_min: 14.0,
-    source: "interpolated_fallback",
-  })
+  return NextResponse.json(
+    {
+      code: "Fallback",
+      coordinates: fallbackCoords,
+      distance_km: 8.5,
+      duration_min: 14.0,
+      source: "interpolated_fallback",
+    },
+    {
+      headers: {
+        "Cache-Control": "public, max-age=600, stale-while-revalidate=3600",
+      },
+    }
+  )
 }
