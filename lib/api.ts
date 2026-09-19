@@ -6,6 +6,21 @@ type ApiEnvelope<T> = {
   data?: T;
 };
 
+export type SystemConfig = {
+  routing_engine: string;
+  traffic_multiplier: number;
+  sla_risk_amplifier: number;
+  alert_risk_threshold: number;
+  demo_mode: boolean;
+  nsga2_population_size: number;
+  nsga2_generations: number;
+  osrm_url: string;
+  engine_health?: { engine: string; url: string; healthy: boolean };
+  glec_version?: string;
+  emission_factors?: { vehicle_type: string; factor: number }[];
+  ui_flags?: Record<string, boolean>;
+};
+
 export type Shipment = {
   id: string;
   external_id?: string | null;
