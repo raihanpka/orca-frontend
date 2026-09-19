@@ -255,19 +255,19 @@ export function CustodyTab({ id }: { id: string }) {
                 key={item.stage}
                 className={`rounded p-1.5 border transition-all ${
                   isCurrent
-                    ? "bg-blue-50 dark:bg-blue-950/60 border-blue-400 dark:border-blue-700 shadow-2xs text-blue-700 dark:text-blue-300 font-bold"
+                    ? "bg-primary/10 border-primary/40 shadow-2xs text-primary font-bold"
                     : isDone
-                    ? "bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/40 text-foreground"
+                    ? "bg-success/5 border-success/20 text-foreground"
                     : "bg-background border-border text-muted-foreground opacity-60"
                 }`}
               >
                 <div className="flex items-center justify-center gap-1">
                   {isDone ? (
-                    <CheckCircle2Icon className="h-2.5 w-2.5 text-emerald-600 dark:text-emerald-400" />
+                    <CheckCircle2Icon className="h-2.5 w-2.5 text-success" />
                   ) : (
                     <ItemIcon className="h-2.5 w-2.5" />
                   )}
-                  <span className={`block text-[9px] uppercase ${isCurrent ? "text-blue-600 dark:text-blue-400 font-bold" : "text-muted-foreground"}`}>
+                  <span className={`block text-[9px] uppercase ${isCurrent ? "text-primary font-bold" : "text-muted-foreground"}`}>
                     Stage {item.stage}
                   </span>
                 </div>
@@ -280,7 +280,7 @@ export function CustodyTab({ id }: { id: string }) {
       </div>
 
       {/* Custody Timeline Steps */}
-      <ol className="relative space-y-3 border-l-2 border-slate-200 dark:border-slate-800 ml-3.5">
+      <ol className="relative space-y-3 border-l-2 border-border ml-3.5">
         {timeline.map((leg) => {
           const StageIcon = getLegIcon(leg.leg_no, leg.leg_type, shipment?.vehicle_type)
           const isDone = leg.alighted_at !== null
@@ -292,10 +292,10 @@ export function CustodyTab({ id }: { id: string }) {
               <span
                 className={`absolute -left-[31px] top-1 flex h-6 w-6 items-center justify-center rounded-full border-2 bg-background ${
                   isDone
-                    ? "border-emerald-500 text-emerald-600"
+                    ? "border-success text-success"
                     : isCurrent
-                    ? "border-blue-500 text-blue-600 ring-4 ring-blue-100 dark:ring-blue-950"
-                    : "border-slate-300 text-slate-400 dark:border-slate-700"
+                    ? "border-primary text-primary ring-4 ring-primary/10"
+                    : "border-slate-300 text-slate-400"
                 }`}
               >
                 {isDone ? (
@@ -311,9 +311,9 @@ export function CustodyTab({ id }: { id: string }) {
               <div
                 className={`rounded-xl border p-3.5 transition-all ${
                   isCurrent
-                    ? "border-blue-300 bg-blue-50/50 shadow-xs dark:border-blue-900/60 dark:bg-blue-950/20"
+                    ? "border-primary/30 bg-primary/5 shadow-xs"
                     : leg.custody_gap
-                    ? "border-red-300 bg-red-50/50 dark:border-red-900/60 dark:bg-red-950/20"
+                    ? "border-destructive/30 bg-destructive/10"
                     : "bg-card hover:bg-muted/30"
                 }`}
               >
@@ -328,9 +328,9 @@ export function CustodyTab({ id }: { id: string }) {
                     variant={isDone ? "outline" : isCurrent ? "default" : "secondary"}
                     className={`text-[10px] font-semibold ${
                       isDone
-                        ? "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400"
+                        ? "border-success/30 bg-success/10 text-success"
                         : isCurrent
-                        ? "bg-blue-600 text-white"
+                        ? "bg-primary text-primary-foreground"
                         : ""
                     }`}
                   >
@@ -378,7 +378,7 @@ export function CustodyTab({ id }: { id: string }) {
                     </span>
                     <span>
                       Debt:{" "}
-                      <strong className={leg.debt_buffer.delay_debt_min > 0 ? "text-rose-600" : "text-emerald-600"}>
+                      <strong className={leg.debt_buffer.delay_debt_min > 0 ? "text-destructive" : "text-success"}>
                         {leg.debt_buffer.delay_debt_min.toFixed(1)}m
                       </strong>
                     </span>

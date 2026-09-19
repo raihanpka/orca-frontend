@@ -33,7 +33,7 @@ export function WaybillDrawer() {
             </span>
           </div>
           <SheetDescription className="text-xs">
-            Multi-hop chain of custody, LightGBM SHAP diagnostics, and Pareto reroute.
+            Multi-hop chain of custody, LightGBM v3.0 Isotonic diagnostics, and Pareto reroute.
           </SheetDescription>
         </SheetHeader>
         {selectedId !== null ? <DrawerBody id={selectedId} tab={tab} onTab={setTab} /> : null}
