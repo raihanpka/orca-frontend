@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
-import { AppSidebar } from "@/components/app-sidebar";
 import { SiteHeader } from "@/components/site-header";
 import { WaybillDrawer } from "@/components/waybill/drawer";
 import { FloatingCopilot } from "@/components/floating-copilot";
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import "./globals.css";
 
@@ -29,24 +27,12 @@ export default function RootLayout({
       } as React.CSSProperties}
       suppressHydrationWarning
     >
-      <body className="min-h-full flex flex-col">
+      <body className="min-h-screen flex flex-col bg-background">
         <TooltipProvider>
-          <SidebarProvider
-            style={
-              {
-                "--sidebar-width": "calc(var(--spacing) * 72)",
-                "--header-height": "calc(var(--spacing) * 12)",
-              } as React.CSSProperties
-            }
-          >
-            <AppSidebar variant="inset" />
-            <SidebarInset>
-              <SiteHeader />
-              <main className="flex flex-1 flex-col">{children}</main>
-            </SidebarInset>
-            <WaybillDrawer />
-            <FloatingCopilot />
-          </SidebarProvider>
+          <SiteHeader />
+          <main className="flex flex-1 flex-col">{children}</main>
+          <WaybillDrawer />
+          <FloatingCopilot />
         </TooltipProvider>
         <Toaster />
       </body>
