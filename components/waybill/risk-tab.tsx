@@ -97,10 +97,8 @@ export function RiskTab({ id }: { id: string }) {
     )
   }
 
-  const delayProb = data?.delay_probability
-    ?? (shipment?.delay_probability ?? (shipment?.sla_risk_score !== undefined && shipment?.sla_risk_score !== null ? shipment.sla_risk_score / 100 : (18 + (hash % 55)) / 100))
-  const riskScore = data?.sla_risk_score
-    ?? (shipment?.sla_risk_score ?? Math.round(delayProb * 100))
+  const delayProb = data?.delay_probability ?? shipment?.delay_probability ?? 0;
+  const riskScore = data?.sla_risk_score ?? shipment?.sla_risk_score ?? Math.round(delayProb * 100);
   const delayMinutes = Math.round((data?.predicted_delay_hours ?? (shipment?.predicted_delay_hours ?? (delayProb * 1.15))) * 60)
   const modelName = data?.model_version || shipment?.model_version || "LightGBM Multimodal v2.1"
   const inferenceMs = data?.inference_time_ms
