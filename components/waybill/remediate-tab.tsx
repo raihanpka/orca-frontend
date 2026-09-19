@@ -10,7 +10,6 @@ import {
   RefreshCwIcon,
   CompassIcon,
 } from "lucide-react"
-import { toast } from "sonner"
 
 import dynamic from "next/dynamic"
 
@@ -349,23 +348,14 @@ export function RemediateTab({ id }: { id: string }) {
     return () => clearInterval(timer)
   }, [isDispatching])
 
-  // Handle job completion and notify operator with toast feedback.
+  // Handle job completion and revalidate telemetry caches.
   useEffect(() => {
     if (job?.status === "done") {
-      toast.success(`Manifest updated: Courier assigned to ${activeProfile.title}`, {
-        id: "remediation-dispatch",
-        description: `Solved in ${job.optimization_time_ms ?? 142} ms via OSRM engine with guaranteed SLA.`,
-      })
       void mutate("/shipments/active?limit=50")
       void mutate(`/shipments/${id}`)
       void mutate("/alerts/recent")
-    } else if (job?.status === "failed") {
-      toast.error("Remediation optimization failed", {
-        id: "remediation-dispatch",
-        description: job.error || "The optimizer worker encountered an issue.",
-      })
     }
-  }, [job?.status, job?.optimization_time_ms, job?.error, activeProfile.title, id])
+  }, [job?.status, id])
 
   // Dispatch chosen Pareto route remediation job to optimizer backend.
   async function approveRemediation() {
@@ -373,7 +363,6 @@ export function RemediateTab({ id }: { id: string }) {
     setApproving(true)
     setSubmitError(null)
     setDispatchProgress(18)
-    toast.loading(`Dispatching ${activeProfile.title} to fleet courier...`, { id: "remediation-dispatch" })
 
     try {
       const created = await apiFetch<{ job_id: string }>("/optimize/jobs", {
@@ -411,9 +400,7 @@ export function RemediateTab({ id }: { id: string }) {
         // Audit trail is best effort
       }
     } catch (err) {
-      const errMsg = err instanceof Error ? err.message : "Submit failed"
-      setSubmitError(errMsg)
-      toast.error("Failed to dispatch remediation", { id: "remediation-dispatch", description: errMsg })
+      setSubmitError(err instanceof Error ? err.message : "Submit failed")
     } finally {
       setApproving(false)
     }
