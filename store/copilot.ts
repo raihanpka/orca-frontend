@@ -51,6 +51,30 @@ type CopilotState = {
   resetMessages: () => void
 }
 
+let persistTimeout: ReturnType<typeof setTimeout> | null = null
+
+// Debounce localStorage writes so streaming tokens update UI at 60fps without disk I/O bottlenecks
+const debouncedStorage = {
+  getItem: (name: string) => {
+    if (typeof window === "undefined") return null
+    return localStorage.getItem(name)
+  },
+  setItem: (name: string, value: string) => {
+    if (typeof window === "undefined") return
+    if (persistTimeout) clearTimeout(persistTimeout)
+    persistTimeout = setTimeout(() => {
+      try {
+        localStorage.setItem(name, value)
+      } catch {}
+    }, 400)
+  },
+  removeItem: (name: string) => {
+    if (typeof window === "undefined") return
+    if (persistTimeout) clearTimeout(persistTimeout)
+    localStorage.removeItem(name)
+  },
+}
+
 export const useCopilotStore = create<CopilotState>()(
   persist(
     (set) => ({
@@ -83,8 +107,9 @@ export const useCopilotStore = create<CopilotState>()(
     }),
     {
       name: "orca_copilot_chat_history_v1",
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => debouncedStorage),
       skipHydration: true,
     }
   )
 )
+

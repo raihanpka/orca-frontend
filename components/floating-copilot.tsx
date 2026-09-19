@@ -43,6 +43,7 @@ type AskResponse = {
   tool_calls?: ToolCall[]
   subagents?: Subagent[]
   quick_actions?: QuickAction[]
+  interrupt?: PendingInterrupt | null
 }
 
 type AgentHistoryMessage = {
@@ -244,9 +245,9 @@ function TelemetryAuditCard({
                 Executed Telemetry Tools
               </span>
               <div className="space-y-1">
-                {toolCalls.map((call) => (
+                {toolCalls.map((call, i) => (
                   <div
-                    key={call.id}
+                    key={`${call.id}-${i}`}
                     className="flex items-center gap-1.5 text-[10px] font-mono bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 rounded border border-emerald-500/20"
                   >
                     <ActivityIcon className="h-2.5 w-2.5 shrink-0" />
@@ -295,7 +296,14 @@ export function FloatingCopilot() {
   const [pending, setPending] = useState<PendingInterrupt | null>(null)
   const [resolving, setResolving] = useState(false)
   const [suggestionSeed, setSuggestionSeed] = useState(0)
-  const messagesEndRef = useRef<HTMLDivElement>(null)
+  const scrollContainerRef = useRef<HTMLDivElement>(null)
+  const isNearBottomRef = useRef(true)
+
+  const handleScroll = () => {
+    if (!scrollContainerRef.current) return
+    const { scrollTop, scrollHeight, clientHeight } = scrollContainerRef.current
+    isNearBottomRef.current = scrollHeight - scrollTop - clientHeight < 70
+  }
 
   // Rehydrate store on client mount
   useEffect(() => {
@@ -315,9 +323,10 @@ export function FloatingCopilot() {
     return result
   }, [selectedWaybillId, suggestionSeed])
 
+  // Confine scrolling strictly to the chat container itself (never jerk window/page scroll)
   useEffect(() => {
-    if (isOpen) {
-      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
+    if (isOpen && scrollContainerRef.current && isNearBottomRef.current) {
+      scrollContainerRef.current.scrollTop = scrollContainerRef.current.scrollHeight
     }
   }, [messages, isOpen])
 
@@ -327,6 +336,10 @@ export function FloatingCopilot() {
     setSendError(null)
     setInput("")
     setSuggestionSeed((s) => s + 1)
+    isNearBottomRef.current = true
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop = 0
+    }
   }
 
   async function handleSend(textToSend?: string) {
@@ -338,6 +351,11 @@ export function FloatingCopilot() {
     setSendError(null)
     addMessage({ role: "user", text, timestamp: nowStr })
     if (!textToSend) setInput("")
+
+    isNearBottomRef.current = true
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop = scrollContainerRef.current.scrollHeight
+    }
 
     const history: AgentHistoryMessage[] = messages.slice(-6).map((m) => ({
       role: m.role,
@@ -379,6 +397,9 @@ export function FloatingCopilot() {
               subagents: meta.subagents,
               quickActions: meta.quick_actions,
             })
+            if (meta.interrupt) {
+              setPending(meta.interrupt)
+            }
           } else if (evt.event === "token") {
             streamedText += JSON.parse(evt.data).text
             patchLastMessage({ text: streamedText })
@@ -540,7 +561,11 @@ export function FloatingCopilot() {
           ) : null}
 
           {/* Messages Container */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-3.5 text-xs bg-muted/15">
+          <div
+            ref={scrollContainerRef}
+            onScroll={handleScroll}
+            className="flex-1 overflow-y-auto p-4 space-y-3.5 text-xs bg-muted/15 overscroll-contain"
+          >
             {messages.map((msg, index) => {
               const isUser = msg.role === "user"
               return (
@@ -633,7 +658,6 @@ export function FloatingCopilot() {
               )
             })}
 
-            <div ref={messagesEndRef} />
           </div>
 
           {/* Pending HITL Authorization Banner */}
