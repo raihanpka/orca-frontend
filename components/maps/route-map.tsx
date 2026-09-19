@@ -88,7 +88,7 @@ export function RouteMap({
   // Only render path if it contains actual street-following geometry (> 2 points), avoiding jarring straight lines.
   const activePath = roadGeometry && roadGeometry.length > 1
     ? roadGeometry
-    : routeLine && routeLine.length > 2
+    : routeLine && routeLine.length >= 2
     ? routeLine.map((coord) => [coord[1], coord[0]] as [number, number])
     : null
 
@@ -97,6 +97,9 @@ export function RouteMap({
     : destinationPin
     ? [...extractedLine, [destinationPin.coordinates[1], destinationPin.coordinates[0]]]
     : extractedLine
+
+  // If we only have 2 points and no roadGeometry, it's a straight-line loading placeholder.
+  const isStraightPlaceholder = activePath && activePath.length === 2 && (!roadGeometry || roadGeometry.length === 0)
 
   return (
     <div className={cn("flex flex-col overflow-hidden bg-card text-card-foreground shadow-xs", className)}>
@@ -120,11 +123,25 @@ export function RouteMap({
             <>
               <Polyline
                 positions={activePath}
-                pathOptions={{ color: "var(--primary)", weight: 6, opacity: 0.3, lineCap: "round", lineJoin: "round" }}
+                pathOptions={{ 
+                  color: isStraightPlaceholder ? "var(--muted-foreground)" : "var(--primary)", 
+                  weight: isStraightPlaceholder ? 4 : 6, 
+                  opacity: isStraightPlaceholder ? 0.4 : 0.3, 
+                  lineCap: "round", 
+                  lineJoin: "round",
+                  dashArray: isStraightPlaceholder ? "5, 10" : undefined
+                }}
               />
               <Polyline
                 positions={activePath}
-                pathOptions={{ color: "var(--primary)", weight: 3.5, opacity: 0.95, lineCap: "round", lineJoin: "round" }}
+                pathOptions={{ 
+                  color: isStraightPlaceholder ? "var(--muted-foreground)" : "var(--primary)", 
+                  weight: isStraightPlaceholder ? 2 : 3.5, 
+                  opacity: isStraightPlaceholder ? 0.6 : 0.95, 
+                  lineCap: "round", 
+                  lineJoin: "round",
+                  dashArray: isStraightPlaceholder ? "5, 10" : undefined
+                }}
               />
             </>
           ) : null}

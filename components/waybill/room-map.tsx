@@ -319,17 +319,46 @@ export function RoomMap({
   useEffect(() => {
     if (typeof window === "undefined" || !points || points.length === 0) return
     const timer = setTimeout(() => {
+      const hubList = hubs?.hubs && hubs.hubs.length > 0 ? hubs.hubs : DEFAULT_HUBS
       for (const p of points.slice(0, 10)) {
         if (!p.id) continue
         const ship = data?.shipments?.find((s) => s.id === p.id)
-        if (!ship || !ship.customer_lat || !ship.customer_lng) continue
-        const origin = `${p.coordinates[1]},${p.coordinates[0]}`
-        const dest = `${ship.customer_lat},${ship.customer_lng}`
-        fetch(`/api/routing?origin=${origin}&destination=${dest}`).catch(() => {})
+        if (!ship) continue
+        
+        const originHub = hubList.find((h) => h.id === ship.origin_hub_id)
+        const hubLat = originHub ? originHub.lat : -6.175400
+        const hubLng = originHub ? originHub.lng : 106.827200
+        const custLat = ship.customer_lat ?? (hubLat - 0.015)
+        const custLng = ship.customer_lng ?? (hubLng + 0.015)
+        const role = ship.courier_role ?? "LAST_MILE"
+        const batchSize = Math.max(1, ship.courier_batch_size ?? 1)
+        
+        let startLat = p.coordinates[1]
+        let startLng = p.coordinates[0]
+        let destLat = custLat
+        let destLng = custLng
+        
+        if (role === "FIRST_MILE") {
+          startLat = custLat; startLng = custLng; destLat = hubLat; destLng = hubLng;
+        } else if (role === "LAST_MILE" && batchSize > 1) {
+          const extId = ship.external_id ?? ship.id
+          const stopCount = Math.min(batchSize, 6)
+          const currentStopIdx = Math.min(ship.stops_done ?? 0, stopCount - 1)
+          let h = currentStopIdx * 2654435761
+          for (let i = 0; i < extId.length; i++) {
+            h = (Math.imul(31, h) + extId.charCodeAt(i) + currentStopIdx) >>> 0
+          }
+          destLat = custLat + (((h >> 4) & 0xff) / 255 - 0.5) * 0.018
+          destLng = custLng + (((h >> 12) & 0xff) / 255 - 0.5) * 0.018
+        }
+        
+        const url = `/api/routing?origin=${startLat},${startLng}&destination=${destLat},${destLng}`
+        // Use standard fetch so browser caches it for SWR
+        fetch(url).catch(() => {})
       }
     }, 1000)
     return () => clearTimeout(timer)
-  }, [points, data])
+  }, [points, data, hubs])
 
   const focusPoint = useMemo(() => {
     if (!hubFilter) return null
@@ -364,6 +393,7 @@ export function RoomMap({
       <RouteMap
         points={points}
         hubs={hubMarkers}
+        routeLine={routeParams ? [[routeParams.startLng, routeParams.startLat], [routeParams.destLng, routeParams.destLat]] : undefined}
         roadGeometry={routingData?.coordinates}
         destinationPin={destinationPin}
         focusPoint={focusPoint}
