@@ -15,6 +15,35 @@ import { renderToStaticMarkup } from "react-dom/server"
 
 import { cn } from "@/lib/utils"
 
+interface LeafletTooltipWithInternals {
+  _updatePosition?: () => void
+  _source?: {
+    _icon?: {
+      _leaflet_pos?: unknown
+    }
+  }
+}
+
+// Safeguard against Leaflet 1.9.4 race condition where Tooltip._updatePosition
+// accesses _leaflet_pos on a marker icon before position initialization or after unmount.
+if (typeof window !== "undefined" && L && L.Tooltip) {
+  const proto = L.Tooltip.prototype as unknown as LeafletTooltipWithInternals
+  const origUpdate = proto._updatePosition
+  if (typeof origUpdate === "function") {
+    proto._updatePosition = function (this: LeafletTooltipWithInternals) {
+      try {
+        const source = this._source
+        if (source && (!source._icon || !source._icon._leaflet_pos)) {
+          return
+        }
+        origUpdate.call(this)
+      } catch {
+        // Suppress race-condition during React unmount / rerender
+      }
+    }
+  }
+}
+
 export type Point = {
   label: string
   coordinates: [number, number]
@@ -63,11 +92,11 @@ type RouteMapProps = {
 }
 
 function markerClassName(tone?: Point["tone"]) {
-  // Map risk level tone to distinct boundary and fill styling.
-  if (tone === "high") return {background: "#dc2626", border: "#fecaca", color: "#fff"}
-  if (tone === "medium") return {background: "#f59e0b", border: "#fde68a", color: "#fff"}
-  if (tone === "low") return {background: "#059669", border: "#bbf7d0", color: "#fff"}
-  return {background: "#171717", border: "#e5e5e5", color: "#fff"}
+  // Map risk level tone to distinct boundary and fill styling using centralized CSS variables.
+  if (tone === "high") return {background: "var(--destructive)", border: "var(--card)", color: "var(--destructive-foreground)"}
+  if (tone === "medium") return {background: "var(--warning)", border: "var(--card)", color: "var(--warning-foreground)"}
+  if (tone === "low") return {background: "var(--success)", border: "var(--card)", color: "var(--success-foreground)"}
+  return {background: "var(--foreground)", border: "var(--card)", color: "var(--background)"}
 }
 
 export function RouteMap({
@@ -84,9 +113,10 @@ export function RouteMap({
   // Render interactive map with square hub nodes, courier telemetry, and active navigation corridors.
   const center = points[0]?.coordinates ?? ([106.8272, -6.1754] as [number, number])
   const extractedLine = points.map((point) => [point.coordinates[1], point.coordinates[0]] as [number, number])
+  // Only render path if it contains actual street-following geometry (> 2 points), avoiding jarring straight lines.
   const activePath = roadGeometry && roadGeometry.length > 1
     ? roadGeometry
-    : routeLine
+    : routeLine && routeLine.length > 2
     ? routeLine.map((coord) => [coord[1], coord[0]] as [number, number])
     : null
 
@@ -111,17 +141,18 @@ export function RouteMap({
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
           <FitRouteBounds coordinates={boundsCoords} focusPoint={focusPoint} />
+          <MapResizeHandler />
 
           {/* Active Navigation Road Polyline (Uber and Locus style) */}
           {activePath && activePath.length > 1 ? (
             <>
               <Polyline
                 positions={activePath}
-                pathOptions={{ color: "#93c5fd", weight: 6, opacity: 0.65, lineCap: "round", lineJoin: "round" }}
+                pathOptions={{ color: "var(--primary)", weight: 6, opacity: 0.3, lineCap: "round", lineJoin: "round" }}
               />
               <Polyline
                 positions={activePath}
-                pathOptions={{ color: "#2563eb", weight: 3.5, opacity: 0.95, lineCap: "round", lineJoin: "round" }}
+                pathOptions={{ color: "var(--primary)", weight: 3.5, opacity: 0.95, lineCap: "round", lineJoin: "round" }}
               />
             </>
           ) : null}
@@ -172,6 +203,7 @@ export function RouteMap({
           {/* Active Courier Destination Pin */}
           {destinationPin ? (
             <Marker
+              key={`dest-${destinationPin.coordinates.join(",")}`}
               position={[destinationPin.coordinates[1], destinationPin.coordinates[0]]}
               icon={createDestinationIcon(destinationPin.etaMin)}
               zIndexOffset={1000}
@@ -207,6 +239,27 @@ export function RouteMap({
   )
 }
 
+function MapResizeHandler() {
+  // Re-measure the map when a CSS layout change resizes the container.
+  const map = useMap()
+  useEffect(() => {
+    const container = map.getContainer()
+    let raf = 0
+    const invalidate = () => {
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(() => map.invalidateSize())
+    }
+    invalidate()
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(invalidate) : null
+    observer?.observe(container)
+    return () => {
+      cancelAnimationFrame(raf)
+      observer?.disconnect()
+    }
+  }, [map])
+  return null
+}
+
 function FitRouteBounds({coordinates, focusPoint}: {coordinates: [number, number][], focusPoint?: [number, number] | null}) {
   const map = useMap()
   useEffect(() => {
@@ -232,7 +285,7 @@ function createMarkerIcon(vehicleType: string | undefined, tone?: Point["tone"],
   const styles = markerClassName(tone)
   const glyph = renderToStaticMarkup(vehicleGlyph(vehicleType))
   const countBadge = batchCount && batchCount > 1
-    ? `<span style="position:absolute;top:-6px;right:-7px;min-width:16px;height:16px;line-height:16px;padding:0 3px;background:#171717;color:#fff;border:1.5px solid #fff;border-radius:9999px;font-size:10px;font-weight:700;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.3)">${batchCount}</span>`
+    ? `<span style="position:absolute;top:-6px;right:-7px;min-width:16px;height:16px;line-height:16px;padding:0 3px;background:var(--foreground);color:var(--background);border:1.5px solid var(--card);border-radius:9999px;font-size:10px;font-weight:700;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.3)">${batchCount}</span>`
     : ""
 
   return L.divIcon({
@@ -250,21 +303,21 @@ function createMarkerIcon(vehicleType: string | undefined, tone?: Point["tone"],
 
 function createHubIcon(isSelected?: boolean, count?: number) {
   // Generate square marker icon for fulfillment hubs.
-  const bg = isSelected ? "#4f46e5" : "#0f172a"
-  const border = isSelected ? "#a5b4fc" : "#64748b"
-  const glyph = renderToStaticMarkup(<Warehouse size={13} strokeWidth={2.4} color="#ffffff" />)
+  const bg = isSelected ? "var(--primary)" : "var(--foreground)"
+  const border = isSelected ? "var(--secondary)" : "var(--muted-foreground)"
+  const glyph = renderToStaticMarkup(<Warehouse size={13} strokeWidth={2.4} color="currentColor" />)
   const ring = isSelected
-    ? "box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.4), 0 4px 14px rgba(0,0,0,.35);"
+    ? "box-shadow: 0 0 0 4px var(--secondary), 0 4px 14px rgba(0,0,0,.35);"
     : "box-shadow: 0 3px 8px rgba(0,0,0,.25);"
   const countBadge = count !== undefined && count > 0
-    ? `<span style="position:absolute;top:-6px;right:-7px;min-width:16px;height:16px;line-height:16px;padding:0 3px;background:#4f46e5;color:#fff;border:1.5px solid #fff;border-radius:9999px;font-size:9px;font-weight:700;text-align:center">${count}</span>`
+    ? `<span style="position:absolute;top:-6px;right:-7px;min-width:16px;height:16px;line-height:16px;padding:0 3px;background:var(--primary);color:var(--primary-foreground);border:1.5px solid var(--card);border-radius:9999px;font-size:9px;font-weight:700;text-align:center">${count}</span>`
     : ""
 
   return L.divIcon({
     className: "",
     html: [
       `<div style="position:relative;width:28px;height:28px">`,
-      `<div style="display:grid;place-items:center;width:28px;height:28px;border-radius:6px;border:2px solid ${border};background:${bg};color:#fff;${ring}">${glyph}</div>`,
+      `<div style="display:grid;place-items:center;width:28px;height:28px;border-radius:6px;border:2px solid ${border};background:${bg};color:var(--primary-foreground);${ring}">${glyph}</div>`,
       countBadge,
       `</div>`,
     ].join(""),
@@ -277,11 +330,11 @@ function createDestinationIcon(etaMin?: number) {
   // Generate high-visibility terminal drop-off pin marker.
   const glyph = renderToStaticMarkup(<Flag size={12} strokeWidth={2.5} />)
   const etaBadge = etaMin
-    ? `<span style="position:absolute;top:-8px;right:-10px;padding:0 4px;background:#059669;color:#fff;border:1.5px solid #fff;border-radius:9999px;font-size:9px;font-weight:800;font-family:monospace;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.3)">${etaMin}m</span>`
+    ? `<span style="position:absolute;top:-8px;right:-10px;padding:0 4px;background:var(--success);color:var(--success-foreground);border:1.5px solid var(--card);border-radius:9999px;font-size:9px;font-weight:800;font-family:monospace;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.3)">${etaMin}m</span>`
     : ""
   return L.divIcon({
     className: "",
-    html: `<div style="position:relative;width:26px;height:26px"><div style="display:grid;place-items:center;width:26px;height:26px;border-radius:9999px;border:2px solid #a7f3d0;background:#059669;color:#fff;box-shadow:0 4px 12px rgba(5,150,105,0.4)">${glyph}</div>${etaBadge}</div>`,
+    html: `<div style="position:relative;width:26px;height:26px"><div style="display:grid;place-items:center;width:26px;height:26px;border-radius:9999px;border:2px solid var(--card);background:var(--success);color:var(--success-foreground);box-shadow:0 4px 12px rgba(16,185,129,0.4)">${glyph}</div>${etaBadge}</div>`,
     iconAnchor: [13, 13],
     iconSize: [26, 26],
   })
@@ -289,11 +342,11 @@ function createDestinationIcon(etaMin?: number) {
 
 function createStopIcon(isDone?: boolean) {
   // Generate multi-drop checkpoint dot with completion styling.
-  const bg = isDone ? "#059669" : "#4f46e5"
-  const shadow = isDone ? "rgba(5,150,105,0.4)" : "rgba(79,70,229,0.4)"
+  const bg = isDone ? "var(--success)" : "var(--primary)"
+  const shadow = isDone ? "rgba(16,185,129,0.4)" : "rgba(0,71,186,0.4)"
   return L.divIcon({
     className: "",
-    html: `<div style="width:12px;height:12px;border-radius:9999px;border:2px solid #fff;background:${bg};box-shadow:0 2px 6px ${shadow}"></div>`,
+    html: `<div style="width:12px;height:12px;border-radius:9999px;border:2px solid var(--card);background:${bg};box-shadow:0 2px 6px ${shadow}"></div>`,
     iconAnchor: [6, 6],
     iconSize: [12, 12],
   })

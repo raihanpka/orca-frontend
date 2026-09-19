@@ -38,7 +38,7 @@ export function LocationPickerMap({
 
   const icon = L.divIcon({
     className: "",
-    html: `<div style="display:grid;place-items:center;width:24px;height:24px;border-radius:9999px;border:2px solid #fecaca;background:#dc2626;color:#fff;font-size:12px;font-weight:700;box-shadow:0 4px 12px rgba(0,0,0,.18);cursor:grab">+</div>`,
+    html: `<div style="display:grid;place-items:center;width:24px;height:24px;border-radius:9999px;border:2px solid var(--card);background:var(--primary);color:var(--primary-foreground);font-size:12px;font-weight:700;box-shadow:0 4px 12px rgba(0,0,0,.18);cursor:grab">+</div>`,
     iconAnchor: [12, 12],
     iconSize: [24, 24],
   })
@@ -71,7 +71,7 @@ export function LocationPickerMap({
           />
         </MapContainer>
       </div>
-      <div className="p-3 text-xs text-slate-500 bg-slate-50 border-t">
+      <div className="p-3 text-xs text-muted-foreground bg-muted/40 border-t">
         Click anywhere on the map or drag the pin to select a location.
       </div>
     </div>
