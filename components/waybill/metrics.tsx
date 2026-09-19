@@ -57,8 +57,8 @@ export function MetricStrip() {
 
   const rows = useMemo(() => queue?.shipments ?? [], [queue?.shipments])
   const active = rows.length
-  const highRisk = rows.filter((r) => (r.sla_risk_score ?? 0) >= 70).length
-  const avgRisk = active === 0 ? 0 : rows.reduce((sum, r) => sum + (r.sla_risk_score ?? 0), 0) / active
+  const highRisk = rows.filter((r) => (r.delay_probability ?? 0) >= 0.70 || (r.sla_risk_score ?? 0) >= 70).length
+  const avgRisk = active === 0 ? 0 : rows.reduce((sum, r) => sum + (((r.delay_probability ?? 0) * 100) || (r.sla_risk_score ?? 0)), 0) / active
   const totalCo2 = carbon?.total_co2_kg ?? 0
   const avoidedCo2 = totalCo2 * 0.12
 
