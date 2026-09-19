@@ -481,7 +481,7 @@ export function FloatingCopilot() {
 
       {/* Slide-Over Floating Chat Panel */}
       {isOpen && (
-        <div className="fixed bottom-6 right-6 z-50 flex h-[620px] max-h-[88vh] w-[460px] max-w-[94vw] flex-col rounded-2xl border border-border/80 bg-card/95 backdrop-blur-md shadow-2xl transition-all duration-300 overflow-hidden">
+        <div className="fixed bottom-0 right-0 sm:bottom-6 sm:right-6 z-50 flex h-[100dvh] sm:h-[620px] max-h-[100dvh] sm:max-h-[88vh] w-full sm:w-[460px] sm:max-w-[94vw] flex-col rounded-none sm:rounded-2xl border border-border/80 bg-card/95 backdrop-blur-md shadow-2xl transition-all duration-300 overflow-hidden">
           {/* Header */}
           <div className="flex items-center justify-between border-b border-border/80 px-4 py-3 bg-card/95 backdrop-blur-md rounded-t-2xl">
             <div className="flex items-center gap-2.5">

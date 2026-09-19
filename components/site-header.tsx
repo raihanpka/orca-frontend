@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { RadioIcon, WarehouseIcon, Settings2Icon } from "lucide-react";
+import { RadioIcon, WarehouseIcon, Settings2Icon, PlusIcon } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { SettingsDialog } from "@/components/settings-dialog";
 import { NotificationCenter } from "@/components/notification-center";
@@ -56,7 +56,7 @@ export function SiteHeader() {
             )}
           >
             <RadioIcon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-            <span>Control Tower</span>
+            <span className="hidden sm:inline">Control Tower</span>
           </Link>
           <Link
             href="/network"
@@ -68,7 +68,7 @@ export function SiteHeader() {
             )}
           >
             <WarehouseIcon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-            <span>Hub Operations &amp; Insights</span>
+            <span className="hidden sm:inline">Hub Operations &amp; Insights</span>
           </Link>
         </nav>
 
@@ -81,8 +81,9 @@ export function SiteHeader() {
               <span className="hidden sm:inline">Settings</span>
             </Button>
           </SettingsDialog>
-          <Link href="/shipments/new" className={buttonVariants({ size: "sm" })}>
-            New shipment
+          <Link href="/shipments/new" className={cn(buttonVariants({ size: "sm" }), "px-2 sm:px-3")}>
+            <PlusIcon className="h-4 w-4 sm:hidden" />
+            <span className="hidden sm:inline">New shipment</span>
           </Link>
         </div>
       </div>

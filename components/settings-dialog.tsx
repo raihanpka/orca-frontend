@@ -264,7 +264,7 @@ export function SettingsDialog({ children }: { children: React.ReactElement }) {
                 <label className="text-xs font-semibold text-foreground block">
                   Select Routing Core
                 </label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {engineOptions.map((opt) => {
                     const isSelected = engine === opt.id
                     const IconComponent = opt.icon
