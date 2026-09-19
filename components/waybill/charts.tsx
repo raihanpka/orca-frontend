@@ -9,17 +9,17 @@ import { apiFetch, type ActiveShipmentsResponse, type CarbonAnalytics } from "@/
 import { formatNumber, formatVehicleType } from "@/lib/utils"
 
 const RISK_COLORS = {
-  Low: "#10B981", // Emerald 500
-  Medium: "#F59E0B", // Amber 500
-  High: "#EF4444", // Red 500
+  Low: "var(--success)",
+  Medium: "var(--warning)",
+  High: "var(--destructive)",
 }
 
 const VEHICLE_COLORS = [
-  "#3B82F6", // Blue 500
-  "#8B5CF6", // Purple 500
-  "#06B6D4", // Cyan 500
-  "#10B981", // Emerald 500
-  "#F59E0B", // Amber 500
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+  "var(--chart-5)",
 ]
 
 export function SituationCharts() {
@@ -99,7 +99,7 @@ export function SituationCharts() {
         <CardContent>
           {isShipmentsLoading && !shipmentsData ? (
             <div className="flex h-[180px] items-center justify-center">
-              <div className="h-28 w-28 rounded-full border-4 border-muted border-t-indigo-500 animate-spin opacity-50" />
+              <div className="h-28 w-28 rounded-full border-4 border-muted border-t-primary animate-spin opacity-50" />
             </div>
           ) : riskData.length === 0 ? (
             <div className="flex h-[180px] items-center justify-center text-xs text-muted-foreground">
@@ -170,7 +170,7 @@ export function SituationCharts() {
         <CardContent>
           {isCarbonLoading && !carbonData ? (
             <div className="flex h-[180px] items-center justify-center">
-              <div className="h-28 w-28 rounded-full border-4 border-muted border-t-emerald-500 animate-spin opacity-50" />
+              <div className="h-28 w-28 rounded-full border-4 border-muted border-t-success animate-spin opacity-50" />
             </div>
           ) : vehicleCarbonData.length === 0 ? (
             <div className="flex h-[180px] items-center justify-center text-xs text-muted-foreground">
