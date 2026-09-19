@@ -17,7 +17,7 @@ export const demoShipments: ActiveShipmentsResponse = {
       predicted_delay_hours: 2.6,
       co2_kg: 14.8,
       status: "in_transit",
-      intervention_recommended: "reroute_via_toll"
+      intervention_recommended: true
     },
     {
       id: "77bb1147-f19f-4f44-8ca6-b7d53723b102",
@@ -32,7 +32,7 @@ export const demoShipments: ActiveShipmentsResponse = {
       predicted_delay_hours: 1.1,
       co2_kg: 3.4,
       status: "in_transit",
-      intervention_recommended: "notify_customer_proactively"
+      intervention_recommended: false
     },
     {
       id: "55a88fc2-ea15-4bf1-bb81-9910a01bb103",
@@ -47,7 +47,7 @@ export const demoShipments: ActiveShipmentsResponse = {
       predicted_delay_hours: 0.4,
       co2_kg: 31.2,
       status: "in_transit",
-      intervention_recommended: "monitor"
+      intervention_recommended: false
     }
   ]
 };

@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
-import { AppSidebar } from "@/components/app-sidebar";
+import type { Metadata, Viewport } from "next";
 import { SiteHeader } from "@/components/site-header";
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { WaybillDrawer } from "@/components/waybill/drawer";
+import { FloatingCopilot } from "@/components/floating-copilot";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import "./globals.css";
 
@@ -9,7 +9,23 @@ import { Toaster } from "sonner";
 
 export const metadata: Metadata = {
   title: "ORCA Dashboard | AI Open Innovation 2026",
-  description: "Optimized Route and Carbon Analytics",
+  description: "Optimized Route and Carbon Analytics. AI-powered logistics control tower.",
+  openGraph: {
+    title: "ORCA Dashboard",
+    description: "AI-powered logistics control tower for fleet management and carbon analytics.",
+    siteName: "ORCA",
+  },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false, // Prevents auto-zoom on iOS when tapping inputs
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "white" },
+    { media: "(prefers-color-scheme: dark)", color: "#09090b" },
+  ],
 };
 
 export default function RootLayout({
@@ -27,22 +43,12 @@ export default function RootLayout({
       } as React.CSSProperties}
       suppressHydrationWarning
     >
-      <body className="min-h-full flex flex-col">
+      <body className="min-h-screen flex flex-col bg-background" suppressHydrationWarning>
         <TooltipProvider>
-          <SidebarProvider
-            style={
-              {
-                "--sidebar-width": "calc(var(--spacing) * 72)",
-                "--header-height": "calc(var(--spacing) * 12)",
-              } as React.CSSProperties
-            }
-          >
-            <AppSidebar variant="inset" />
-            <SidebarInset>
-              <SiteHeader />
-              <main className="flex flex-1 flex-col">{children}</main>
-            </SidebarInset>
-          </SidebarProvider>
+          <SiteHeader />
+          <main className="flex flex-1 flex-col">{children}</main>
+          <WaybillDrawer />
+          <FloatingCopilot />
         </TooltipProvider>
         <Toaster />
       </body>

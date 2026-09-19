@@ -15,7 +15,7 @@ export function CarbonFootprintCard({
     <Card className="shadow-sm border-slate-200 rounded-sm">
       <CardHeader className="pb-2">
         <CardTitle className="text-sm flex items-center gap-2">
-          <LeafIcon className="h-4 w-4 text-emerald-600" /> Carbon Footprint (GLEC v3.0)
+          <LeafIcon className="h-4 w-4 text-emerald-600" /> Carbon Footprint (GLEC {carbon?.glec_version ? `v${carbon.glec_version}` : 'v3.0'})
         </CardTitle>
       </CardHeader>
       <CardContent>

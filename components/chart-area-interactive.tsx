@@ -60,8 +60,8 @@ export function ChartAreaInteractive({data = fallbackData}: {data?: RiskTrendDat
         </CardDescription>
         <div className="absolute right-4 top-4">
           <ToggleGroup
-            value={metric as any}
-            onValueChange={(value: any) => value && setMetric(value as "risk" | "carbon")}
+            value={[metric]}
+            onValueChange={(values: string[]) => { const next = values[0]; if (next === "risk" || next === "carbon") setMetric(next) }}
             variant="outline"
             className="hidden @lg/card:flex"
           >

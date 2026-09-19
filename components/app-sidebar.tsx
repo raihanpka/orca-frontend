@@ -4,9 +4,7 @@ import * as React from "react"
 import Link from "next/link"
 
 import { NavMain } from "@/components/nav-main"
-import { NavSecondary } from "@/components/nav-secondary"
 import { NavUser } from "@/components/nav-user"
-import { SettingsDialog } from "@/components/settings-dialog"
 import {
   Sidebar,
   SidebarContent,
@@ -17,17 +15,8 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
 import {
-  LayoutDashboardIcon,
-  BellIcon,
-  ChartBarIcon,
-  MapIcon,
-  WaypointsIcon,
-  LeafIcon,
-  Settings2Icon,
-  CircleHelpIcon,
-  SearchIcon,
-  CommandIcon,
-  PlusCircleIcon,
+  RadioIcon,
+  WarehouseIcon,
 } from "lucide-react"
 
 const data = {
@@ -38,41 +27,14 @@ const data = {
   },
   navMain: [
     {
-      title: "Analytics (Home)",
+      title: "Control Tower",
       url: "/",
-      icon: <ChartBarIcon />,
+      icon: <RadioIcon />,
     },
     {
-      title: "Operations",
-      url: "/operations",
-      icon: <LayoutDashboardIcon />,
-    },
-    {
-      title: "Add Shipment",
-      url: "/shipments/new",
-      icon: <PlusCircleIcon />,
-    },
-    {
-      title: "Route Optimizer",
-      url: "/optimize",
-      icon: <WaypointsIcon />,
-    },
-    {
-      title: "Alerts",
-      url: "/alerts",
-      icon: <BellIcon />,
-    },
-  ],
-  navSecondary: [
-    {
-      title: "Get Help",
-      url: "#",
-      icon: <CircleHelpIcon />,
-    },
-    {
-      title: "Search",
-      url: "#",
-      icon: <SearchIcon />,
+      title: "Hub Operations & Insights",
+      url: "/network",
+      icon: <WarehouseIcon />,
     },
   ],
 }
@@ -88,7 +50,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                 className="data-[slot=sidebar-menu-button]:p-2! h-14"
                 render={<div />}
               >
-                <img src="/orca-brand.svg" alt="Orca Logo" className="h-12 w-auto" />
+                <span className="text-lg font-bold tracking-tight">ORCA</span>
               </SidebarMenuButton>
             </Link>
           </SidebarMenuItem>

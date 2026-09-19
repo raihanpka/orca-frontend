@@ -40,11 +40,7 @@
     "tailwindcss": "^4",
     "typescript": "^6.0.2"
   },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "msw"
-    ]
-  },
+
   "ignoreScripts": [
     "sharp",
     "unrs-resolver"

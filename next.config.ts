@@ -36,6 +36,14 @@ const nextConfig: NextConfig = {
   },
 
   // Pengaturan header untuk kontrol cache yang spesifik
+  async redirects() {
+    // Dead workspaces removed in Task 11, deep links land on the room.
+    return [
+      { source: "/operations", destination: "/", permanent: false },
+      { source: "/optimize", destination: "/", permanent: false },
+      { source: "/alerts", destination: "/", permanent: false },
+    ];
+  },
   async headers() {
     return [
       {
