@@ -16,13 +16,13 @@ export function ShipmentDetailHeader({
   return (
     <div>
       <Link
-        href="/operations"
-        className="inline-flex items-center text-sm text-[#005A8C] hover:underline mb-4 font-medium"
+        href="/"
+        className="inline-flex items-center text-sm text-primary hover:text-primary/80 hover:underline mb-4 font-medium transition-colors"
       >
-        <ArrowLeftIcon className="mr-1.5 h-4 w-4" /> Back to Operations
+        <ArrowLeftIcon className="mr-1.5 h-4 w-4" /> Back to Control Tower
       </Link>
       <div className="flex items-center gap-3 flex-wrap">
-        <h1 className="text-3xl font-bold tracking-tight text-slate-900">Shipment Detail</h1>
+        <h1 className="text-3xl font-bold tracking-tight text-foreground">Shipment Detail</h1>
         {loading ? (
           <Skeleton className="h-6 w-36" />
         ) : (
@@ -34,15 +34,15 @@ export function ShipmentDetailHeader({
           <Badge
             className={
               shipment.status === "in_transit"
-                ? "bg-blue-50 text-blue-700 border-blue-200"
-                : "bg-slate-100 text-slate-600"
+                ? "bg-primary/10 text-primary border border-primary/20"
+                : "bg-muted text-muted-foreground border border-border"
             }
           >
             {shipment.status.replace("_", " ")}
           </Badge>
         )}
       </div>
-      <p className="text-base text-slate-900 mt-1 font-mono">{id}</p>
+      <p className="text-base text-muted-foreground mt-1 font-mono">{id}</p>
     </div>
   )
 }

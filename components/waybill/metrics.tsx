@@ -57,8 +57,8 @@ export function MetricStrip() {
 
   const rows = useMemo(() => queue?.shipments ?? [], [queue?.shipments])
   const active = rows.length
-  const highRisk = rows.filter((r) => (r.sla_risk_score ?? 0) >= 70).length
-  const avgRisk = active === 0 ? 0 : rows.reduce((sum, r) => sum + (r.sla_risk_score ?? 0), 0) / active
+  const highRisk = rows.filter((r) => (r.delay_probability ?? 0) >= 0.70 || (r.sla_risk_score ?? 0) >= 70).length
+  const avgRisk = active === 0 ? 0 : rows.reduce((sum, r) => sum + (((r.delay_probability ?? 0) * 100) || (r.sla_risk_score ?? 0)), 0) / active
   const totalCo2 = carbon?.total_co2_kg ?? 0
   const avoidedCo2 = totalCo2 * 0.12
 
@@ -129,37 +129,38 @@ export function MetricStrip() {
           label="Active Waybills"
           value={String(active)}
           hint="Live in dispatch transit"
-          icon={<ActivityIcon className="h-3.5 w-3.5 text-blue-500" />}
+          icon={<ActivityIcon className="h-3.5 w-3.5 text-primary" />}
           badge="TELEMETRY"
         />
         <MetricCard
           label="Critical SLA Risk"
           value={String(highRisk)}
           hint="Delay risk >= 70 score"
-          tone={highRisk > 0 ? "text-red-600 dark:text-red-400" : undefined}
-          icon={<AlertCircleIcon className={`h-3.5 w-3.5 ${highRisk > 0 ? "text-red-500" : "text-emerald-500"}`} />}
+          tone={highRisk > 0 ? "text-destructive" : undefined}
+          icon={<AlertCircleIcon className={`h-3.5 w-3.5 ${highRisk > 0 ? "text-destructive" : "text-success"}`} />}
           badge={highRisk > 0 ? "ALERT" : "NORMAL"}
         />
         <MetricCard
           label="Mean Risk Index"
           value={`${formatNumber(avgRisk, 0)}`}
           hint="Network average delay score"
-          icon={<ShieldCheckIcon className="h-3.5 w-3.5 text-amber-500" />}
+          icon={<ShieldCheckIcon className="h-3.5 w-3.5 text-warning" />}
           badge="ORCA AI"
         />
         <MetricCard
           label="Carbon Footprint"
           value={`${formatNumber(totalCo2, 1)} kg`}
           hint={`Scope 3 (${formatNumber(avoidedCo2, 1)} kg avoided)`}
-          icon={<LeafIcon className="h-3.5 w-3.5 text-emerald-500" />}
+          icon={<LeafIcon className="h-3.5 w-3.5 text-success" />}
           badge="GLEC V3"
         />
         <MetricCard
           label="Avoided SLA Penalties"
           value={`Rp ${totalAvoidedPenalties.toLocaleString("id-ID")}`}
           hint={`82% mitigated • Rp ${(avgBreachPenalty / 1000).toFixed(0)}k avg liability (${atRiskCount} at risk)`}
-          icon={<CoinsIcon className="h-3.5 w-3.5 text-cyan-500" />}
-          badge="3PL SLA"
+          tone="text-emerald-600 dark:text-emerald-400"
+          icon={<CoinsIcon className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />}
+          badge="ROI"
           tooltip="Calculated from Indonesian e-commerce Jaminan Tepat Waktu (JTW) vouchers and 3PL Master Service Agreement late-delivery penalty debits prevented by ORCA NSGA-II dispatch."
           onInfoClick={() => setIsSlaModalOpen(true)}
         />
@@ -170,7 +171,7 @@ export function MetricStrip() {
         <DialogContent className="sm:max-w-2xl max-w-[95vw] max-h-[88vh] overflow-y-auto p-5 gap-4">
           <DialogHeader className="pr-8 pb-3 border-b">
             <div className="flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-cyan-100 text-cyan-700 dark:bg-cyan-950/60 dark:text-cyan-400">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
                 <CoinsIcon className="h-4 w-4" />
               </div>
               <div>
@@ -195,7 +196,7 @@ export function MetricStrip() {
               </div>
               <div>
                 <span className="text-[10px] text-muted-foreground uppercase font-medium">Mitigated by ORCA</span>
-                <p className="text-base font-bold font-mono text-cyan-600 mt-0.5">
+                <p className="text-base font-bold font-mono text-primary mt-0.5">
                   Rp {totalAvoidedPenalties.toLocaleString("id-ID")}
                 </p>
               </div>
@@ -209,7 +210,7 @@ export function MetricStrip() {
             {/* Standard Overview */}
             <div className="rounded-xl border bg-muted/30 p-3.5 space-y-1.5">
               <div className="flex items-center gap-1.5 font-semibold text-foreground">
-                <BookOpenIcon className="h-3.5 w-3.5 text-cyan-600" />
+                <BookOpenIcon className="h-3.5 w-3.5 text-primary" />
                 <span>Regulatory Foundation & Commercial Structure</span>
               </div>
               <p className="text-muted-foreground leading-relaxed">
@@ -227,7 +228,7 @@ export function MetricStrip() {
               </span>
               <div className="rounded-lg bg-muted/60 p-2.5 font-mono text-[11px] text-foreground space-y-1 border">
                 <div>Expected Liability (IDR) = Base Penalty (Tier) × Severity Multiplier (Δt) × P(Delay)</div>
-                <div className="text-cyan-600 dark:text-cyan-400 font-semibold">Avoided Penalty = Expected Liability × 82% (ORCA NSGA-II Mitigation Rate)</div>
+                <div className="text-primary font-semibold">Avoided Penalty = Expected Liability × 82% (ORCA NSGA-II Mitigation Rate)</div>
               </div>
               <ul className="list-disc pl-4 space-y-1 text-muted-foreground text-[11px]">
                 <li><strong>Service Tier Base Penalty:</strong> Differentiated by fulfillment commitment urgency.</li>
@@ -241,7 +242,7 @@ export function MetricStrip() {
               <span className="font-semibold text-foreground block">
                 Contractual SLA Breach Tiers (Indonesian Logistics Benchmark)
               </span>
-              <div className="rounded-lg border overflow-hidden">
+              <div className="rounded-lg border overflow-x-auto overflow-y-hidden">
                 <table className="w-full text-left text-[11px]">
                   <thead className="bg-muted/60 border-b">
                     <tr>
@@ -256,13 +257,13 @@ export function MetricStrip() {
                       <td className="p-2 font-medium">Instant / Same-Day (FAS)</td>
                       <td className="p-2 text-muted-foreground">Within 2–6 Hours</td>
                       <td className="p-2 text-muted-foreground">100% Ongkir Refund + Buyer JTW Voucher</td>
-                      <td className="p-2 text-right font-mono font-semibold text-red-600">Rp 50.000</td>
+                      <td className="p-2 text-right font-mono font-semibold text-destructive">Rp 50.000</td>
                     </tr>
                     <tr>
                       <td className="p-2 font-medium">Next-Day Priority (NEX)</td>
                       <td className="p-2 text-muted-foreground">Next Business Day (D+1)</td>
                       <td className="p-2 text-muted-foreground">Ongkir Waiver + Priority Voucher Credit</td>
-                      <td className="p-2 text-right font-mono font-semibold text-amber-600">Rp 35.000</td>
+                      <td className="p-2 text-right font-mono font-semibold text-warning">Rp 35.000</td>
                     </tr>
                     <tr>
                       <td className="p-2 font-medium">Reguler Standard (REG)</td>
@@ -282,8 +283,8 @@ export function MetricStrip() {
             </div>
 
             {/* Citations & Sources */}
-            <div className="rounded-xl border border-cyan-200 dark:border-cyan-900/40 bg-cyan-50/50 dark:bg-cyan-950/20 p-3.5 space-y-2">
-              <span className="font-semibold text-cyan-900 dark:text-cyan-300 block text-xs">
+            <div className="rounded-xl border border-primary/20 bg-primary/5 p-3.5 space-y-2">
+              <span className="font-semibold text-primary block text-xs">
                 Authoritative Legal & Industry References
               </span>
               <div className="grid gap-1.5 text-[11px]">
@@ -291,7 +292,7 @@ export function MetricStrip() {
                   href="https://www.tokopedia.com/help/article/syarat-dan-ketentuan-jaminan-tepat-waktu"
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="flex items-center justify-between text-cyan-800 dark:text-cyan-400 hover:underline"
+                  className="flex items-center justify-between text-primary/90 hover:underline hover:text-primary transition-colors"
                 >
                   <span>1. Tokopedia • Syarat & Ketentuan Program Jaminan Tepat Waktu (JTW)</span>
                   <ExternalLinkIcon className="h-3 w-3 shrink-0 ml-1" />
@@ -300,7 +301,7 @@ export function MetricStrip() {
                   href="https://help.shopee.co.id/portal/4/article/145899-Apa-itu-Garansi-Tepat-Waktu"
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="flex items-center justify-between text-cyan-800 dark:text-cyan-400 hover:underline"
+                  className="flex items-center justify-between text-primary/90 hover:underline hover:text-primary transition-colors"
                 >
                   <span>2. Shopee Indonesia • Garansi Tepat Waktu & Ketentuan Klaim Kompensasi Voucher</span>
                   <ExternalLinkIcon className="h-3 w-3 shrink-0 ml-1" />
@@ -309,7 +310,7 @@ export function MetricStrip() {
                   href="https://www.blibli.com/faq/topic/pengiriman/layanan-pengiriman-2-jam-sampai/"
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="flex items-center justify-between text-cyan-800 dark:text-cyan-400 hover:underline"
+                  className="flex items-center justify-between text-primary/90 hover:underline hover:text-primary transition-colors"
                 >
                   <span>3. Blibli • Layanan Pengiriman Cepat 2 Jam Sampai & Kepuasan Pelanggan SLA</span>
                   <ExternalLinkIcon className="h-3 w-3 shrink-0 ml-1" />
@@ -318,7 +319,7 @@ export function MetricStrip() {
                   href="https://peraturan.bpk.go.id/Details/45288/uu-no-8-tahun-1999"
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="flex items-center justify-between text-cyan-800 dark:text-cyan-400 hover:underline"
+                  className="flex items-center justify-between text-primary/90 hover:underline hover:text-primary transition-colors"
                 >
                   <span>4. JDIH BPK RI • Undang-Undang No. 8 Tahun 1999 tentang Perlindungan Konsumen</span>
                   <ExternalLinkIcon className="h-3 w-3 shrink-0 ml-1" />
@@ -371,7 +372,7 @@ function MetricCard({
             <button
               type="button"
               onClick={onInfoClick}
-              className="text-muted-foreground hover:text-cyan-600 dark:hover:text-cyan-400 p-0.5 rounded-sm hover:bg-muted/80 transition-colors"
+              className="text-muted-foreground hover:text-primary p-0.5 rounded-sm hover:bg-muted/80 transition-colors"
               title="View Calculation Methodology & SLA Standards"
               aria-label="View Calculation Methodology & SLA Standards"
             >
@@ -419,14 +420,14 @@ export function PendingDecisions() {
   if (pending.length === 0) return null
 
   return (
-    <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3.5 shadow-2xs">
-      <div className="flex items-center justify-between pb-2 border-b border-amber-500/20 mb-2.5">
+    <div className="rounded-lg border border-warning/40 bg-warning/5 p-3.5 shadow-2xs">
+      <div className="flex items-center justify-between pb-2 border-b border-warning/25 mb-2.5">
         <div className="flex items-center gap-2">
           <span className="relative flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-warning opacity-75"></span>
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-warning"></span>
           </span>
-          <h3 className="text-xs font-bold tracking-tight uppercase text-amber-900 dark:text-amber-300">
+          <h3 className="text-xs font-bold tracking-tight uppercase text-warning">
             Pending Dispatch Interventions ({pending.length})
           </h3>
         </div>
@@ -438,10 +439,10 @@ export function PendingDecisions() {
         {pending.map((a) => (
           <div
             key={a.id}
-            className="flex items-center justify-between gap-3 rounded-lg border bg-card/90 p-2.5 text-xs shadow-2xs shrink-0 w-[270px] hover:border-amber-400/80 transition-colors"
+            className="flex items-center justify-between gap-3 rounded-lg border bg-card/90 p-2.5 text-xs shadow-2xs shrink-0 w-[270px] hover:border-warning/60 transition-colors"
           >
             <div className="flex items-center gap-2 min-w-0">
-              <TriangleAlertIcon className="h-4 w-4 text-amber-500 shrink-0" aria-hidden />
+              <TriangleAlertIcon className="h-4 w-4 text-warning shrink-0" aria-hidden />
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
                   <span className="font-mono font-bold text-xs text-foreground truncate">
@@ -449,8 +450,8 @@ export function PendingDecisions() {
                   </span>
                   <span className={`rounded font-mono text-[9px] font-extrabold px-1 py-0.2 ${
                     a.sla_risk_score >= 90
-                      ? "bg-red-100 text-red-700 dark:bg-red-950/70 dark:text-red-300"
-                      : "bg-amber-100 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300"
+                      ? "bg-destructive/10 text-destructive"
+                      : "bg-warning/15 text-warning"
                   }`}>
                     {a.sla_risk_score.toFixed(0)}
                   </span>
@@ -463,7 +464,7 @@ export function PendingDecisions() {
             <Button
               size="xs"
               variant="outline"
-              className="h-6.5 text-[10px] font-bold px-2.5 shrink-0 border-amber-500/40 text-amber-900 hover:bg-amber-100 dark:text-amber-300 dark:hover:bg-amber-950/40"
+              className="h-6.5 text-[10px] font-bold px-2.5 shrink-0 border-warning/50 text-warning hover:bg-warning/15 transition-all hover:scale-[1.02] active:scale-[0.98]"
               onClick={() => acknowledge(a.id, a.shipment_id)}
             >
               Review

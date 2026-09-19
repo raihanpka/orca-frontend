@@ -1,7 +1,7 @@
 "use client"
 
 import dynamic from "next/dynamic"
-import { useMemo, useSyncExternalStore } from "react"
+import { useEffect, useMemo, useSyncExternalStore } from "react"
 import useSWR from "swr"
 
 import { ArrowRightIcon, XIcon } from "lucide-react"
@@ -60,6 +60,7 @@ export function RoomMap({
   const selectWaybill = useWaybill((s) => s.selectWaybill)
   const close = useWaybill((s) => s.close)
   const selectedId = useWaybill((s) => s.selectedId)
+  const isDrawerOpen = useWaybill((s) => s.isDrawerOpen)
   const nowMs = useSyncExternalStore(subscribeToTime, getTimeSnapshot, getServerSnapshot)
 
   const { data } = useSWR<ActiveShipmentsResponse>(
@@ -110,9 +111,9 @@ export function RoomMap({
 
     return Array.from(driverMap.entries()).map(([, shipments], driverIdx) => {
       // Sort shipments by highest SLA risk first
-      const sorted = [...shipments].sort((a, b) => (b.sla_risk_score ?? 0) - (a.sla_risk_score ?? 0))
+      const sorted = [...shipments].sort((a, b) => (((b.delay_probability ?? 0) * 100) || (b.sla_risk_score ?? 0)) - (((a.delay_probability ?? 0) * 100) || (a.sla_risk_score ?? 0)))
       const primary = sorted[0]
-      const highestRisk = primary.sla_risk_score ?? 0
+      const highestRisk = ((primary.delay_probability ?? 0) * 100) || (primary.sla_risk_score ?? 0)
       const batchCount = Math.max(shipments.length, primary.courier_batch_size ?? shipments.length)
 
       const hub = hubById.get(primary.origin_hub_id)
@@ -156,6 +157,8 @@ export function RoomMap({
         id: primary.id,
         vehicleType: primary.vehicle_type,
         batchCount,
+        driverId: primary.driver_id,
+        shipmentIds: shipments.map((s) => s.id),
       }
     })
   }, [data, hubs, hubFilter, nowMs])
@@ -171,7 +174,12 @@ export function RoomMap({
     const custLng = selectedShipment.customer_lng ?? (hubLng + 0.015)
 
     // Locate driver marker interpolated or live position
-    const marker = points.find((p) => p.id === selectedShipment.id)
+    const marker = points.find(
+      (p) =>
+        p.id === selectedShipment.id ||
+        (selectedShipment.driver_id && p.driverId === selectedShipment.driver_id) ||
+        p.shipmentIds?.includes(selectedShipment.id)
+    )
     const driverLat = marker ? marker.coordinates[1] : hubLat
     const driverLng = marker ? marker.coordinates[0] : hubLng
 
@@ -307,13 +315,50 @@ export function RoomMap({
     }
   }, [selectedShipment, routeParams, routingData])
 
-  // Straight-line fallback polyline shown while OSRM road geometry is loading
-  const activeRouteLine = useMemo<[number, number][] | undefined>(() => {
-    if (!routeParams) return undefined
-    const start: [number, number] = [routeParams.startLng, routeParams.startLat]
-    const dest: [number, number] = [routeParams.destLng, routeParams.destLat]
-    return [start, dest]
-  }, [routeParams])
+  // Prefetch OSRM road geometry for active couriers to make click selection instantaneous.
+  useEffect(() => {
+    if (typeof window === "undefined" || !points || points.length === 0) return
+    const timer = setTimeout(() => {
+      const hubList = hubs?.hubs && hubs.hubs.length > 0 ? hubs.hubs : DEFAULT_HUBS
+      for (const p of points.slice(0, 10)) {
+        if (!p.id) continue
+        const ship = data?.shipments?.find((s) => s.id === p.id)
+        if (!ship) continue
+        
+        const originHub = hubList.find((h) => h.id === ship.origin_hub_id)
+        const hubLat = originHub ? originHub.lat : -6.175400
+        const hubLng = originHub ? originHub.lng : 106.827200
+        const custLat = ship.customer_lat ?? (hubLat - 0.015)
+        const custLng = ship.customer_lng ?? (hubLng + 0.015)
+        const role = ship.courier_role ?? "LAST_MILE"
+        const batchSize = Math.max(1, ship.courier_batch_size ?? 1)
+        
+        let startLat = p.coordinates[1]
+        let startLng = p.coordinates[0]
+        let destLat = custLat
+        let destLng = custLng
+        
+        if (role === "FIRST_MILE") {
+          startLat = custLat; startLng = custLng; destLat = hubLat; destLng = hubLng;
+        } else if (role === "LAST_MILE" && batchSize > 1) {
+          const extId = ship.external_id ?? ship.id
+          const stopCount = Math.min(batchSize, 6)
+          const currentStopIdx = Math.min(ship.stops_done ?? 0, stopCount - 1)
+          let h = currentStopIdx * 2654435761
+          for (let i = 0; i < extId.length; i++) {
+            h = (Math.imul(31, h) + extId.charCodeAt(i) + currentStopIdx) >>> 0
+          }
+          destLat = custLat + (((h >> 4) & 0xff) / 255 - 0.5) * 0.018
+          destLng = custLng + (((h >> 12) & 0xff) / 255 - 0.5) * 0.018
+        }
+        
+        const url = `/api/routing?origin=${startLat},${startLng}&destination=${destLat},${destLng}`
+        // Use standard fetch so browser caches it for SWR
+        fetch(url).catch(() => {})
+      }
+    }, 1000)
+    return () => clearTimeout(timer)
+  }, [points, data, hubs])
 
   const focusPoint = useMemo(() => {
     if (!hubFilter) return null
@@ -348,7 +393,7 @@ export function RoomMap({
       <RouteMap
         points={points}
         hubs={hubMarkers}
-        routeLine={activeRouteLine}
+        routeLine={routeParams ? [[routeParams.startLng, routeParams.startLat], [routeParams.destLng, routeParams.destLat]] : undefined}
         roadGeometry={routingData?.coordinates}
         destinationPin={destinationPin}
         focusPoint={focusPoint}
@@ -358,7 +403,7 @@ export function RoomMap({
       />
 
       {/* Floating Active Driver Navigation HUD Card (Uber and Locus style) */}
-      {selectedShipment ? (
+      {selectedShipment && !isDrawerOpen ? (
         <div className="absolute bottom-3 left-3 right-3 sm:right-auto sm:max-w-md z-[1000] bg-card/95 backdrop-blur-md border border-border/90 rounded-xl p-3 shadow-xl transition-all duration-200">
           <div className="flex items-start justify-between gap-2 pb-2 border-b border-border/60">
             <div className="flex items-center gap-2 min-w-0">
@@ -427,9 +472,9 @@ export function RoomMap({
             <div className="flex items-center gap-1.5">
               <span
                 className={`h-2 w-2 rounded-full ${
-                  (selectedShipment.sla_risk_score ?? 0) >= 70
+                  (((selectedShipment.delay_probability ?? 0) * 100) || (selectedShipment.sla_risk_score ?? 0)) >= 70
                     ? "bg-red-500"
-                    : (selectedShipment.sla_risk_score ?? 0) >= 35
+                    : (((selectedShipment.delay_probability ?? 0) * 100) || (selectedShipment.sla_risk_score ?? 0)) >= 35
                     ? "bg-amber-500"
                     : "bg-emerald-500"
                 }`}
@@ -438,21 +483,21 @@ export function RoomMap({
                 SLA Risk:{" "}
                 <strong
                   className={
-                    (selectedShipment.sla_risk_score ?? 0) >= 70
+                    (((selectedShipment.delay_probability ?? 0) * 100) || (selectedShipment.sla_risk_score ?? 0)) >= 70
                       ? "text-red-600 dark:text-red-400"
-                      : (selectedShipment.sla_risk_score ?? 0) >= 35
+                      : (((selectedShipment.delay_probability ?? 0) * 100) || (selectedShipment.sla_risk_score ?? 0)) >= 35
                       ? "text-amber-600 dark:text-amber-400"
                       : "text-emerald-600 dark:text-emerald-400"
                   }
                 >
-                  {selectedShipment.sla_risk_score ? `${selectedShipment.sla_risk_score.toFixed(0)}%` : "Normal"}
+                  {(((selectedShipment.delay_probability ?? 0) * 100) || selectedShipment.sla_risk_score) ? `${(((selectedShipment.delay_probability ?? 0) * 100) || (selectedShipment.sla_risk_score ?? 0)).toFixed(0)}%` : "Normal"}
                 </strong>
               </span>
             </div>
 
             <Button
               size="sm"
-              className="h-7 text-xs gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-medium shadow-xs"
+              className="h-7 text-xs gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground font-medium shadow-xs transition-all active:scale-95"
               onClick={() => open(selectedShipment.id)}
             >
               <span>View Waybill Detail</span>

@@ -31,7 +31,7 @@ export function NavMain({
             return (
               <SidebarMenuItem key={item.title}>
                 <Link href={item.url} className="w-full">
-                  <SidebarMenuButton tooltip={item.title} isActive={isActive} className={isActive ? "bg-slate-200/60 font-semibold text-slate-900 shadow-sm" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"}>
+                  <SidebarMenuButton tooltip={item.title} isActive={isActive} className={isActive ? "bg-primary/10 font-bold text-primary shadow-sm border border-primary/20" : "text-muted-foreground hover:bg-muted hover:text-foreground"}>
                     {item.icon}
                     <span>{item.title}</span>
                   </SidebarMenuButton>

@@ -1,11 +1,12 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ArrowLeftIcon, MapPinIcon, TruckIcon, CalendarIcon, PackageIcon, AlertCircleIcon, Loader2Icon, CheckCircle2Icon } from "lucide-react"
 import useSWR from "swr"
 
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -14,7 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import dynamic from "next/dynamic"
 const LocationPickerMap = dynamic(() => import("@/components/maps/location-picker-map").then(mod => mod.LocationPickerMap), { ssr: false, loading: () => <div className="h-[300px] w-full bg-muted animate-pulse rounded-lg" /> })
 import { apiFetch } from "@/lib/api"
-import { useWaybill } from "@/store/waybill"
+import { cn } from "@/lib/utils"
 
 function toTitleCase(str: string) {
   return str.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
@@ -36,7 +37,6 @@ const FALLBACK_HUBS = [
 
 export default function NewShipmentPage() {
   const router = useRouter()
-  const openDrawer = useWaybill((s) => s.open)
   const [loading, setLoading] = useState(false)
   const [success, setSuccess] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -104,9 +104,8 @@ export default function NewShipmentPage() {
 
       setSuccess(true)
       setTimeout(() => {
-        router.push("/")
-        openDrawer(shipmentId)
-      }, 1200)
+        router.push(`/?waybill=${encodeURIComponent(shipmentId)}`)
+      }, 800)
 
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Submit failed")
@@ -116,13 +115,13 @@ export default function NewShipmentPage() {
   }
 
   return (
-    <div className="flex-1 space-y-4 p-8 pt-6 max-w-5xl mx-auto">
-      <div className="flex items-center justify-between space-y-2">
-        <h2 className="text-3xl font-bold tracking-tight">Manual Entry: Add Shipment</h2>
-        <Button variant="outline" onClick={() => router.push("/")}>
+    <div className="flex-1 space-y-4 p-4 sm:p-8 pt-6 max-w-5xl mx-auto">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">Manual Entry: Add Shipment</h2>
+        <Link href="/" className={cn(buttonVariants({ variant: "outline" }), "w-full sm:w-auto")}>
           <ArrowLeftIcon className="mr-2 h-4 w-4" />
           Back to Dashboard
-        </Button>
+        </Link>
       </div>
 
       <p className="text-muted-foreground">
@@ -150,10 +149,10 @@ export default function NewShipmentPage() {
         </CardHeader>
         <form onSubmit={handleSubmit}>
           <CardContent className="space-y-6">
-            <div className="grid grid-cols-2 gap-8">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
 
               <div className="space-y-2">
-                <Label className="flex items-center gap-2"><MapPinIcon className="w-4 h-4 text-blue-500" /> Origin Hub</Label>
+                <Label className="flex items-start gap-2"><MapPinIcon className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" /> <span>Origin Hub</span></Label>
                 <Select value={formData.origin_hub_id} onValueChange={(v) => v && setFormData({ ...formData, origin_hub_id: v })}>
                   <SelectTrigger>
                     <SelectValue placeholder="Select Origin">
@@ -169,11 +168,11 @@ export default function NewShipmentPage() {
               </div>
 
               <div className="space-y-2">
-                <Label className="flex items-center gap-2"><MapPinIcon className="w-4 h-4 text-green-500" /> Destination Label (Desa/Kecamatan)</Label>
+                <Label className="flex items-start gap-2"><MapPinIcon className="w-4 h-4 text-green-500 shrink-0 mt-0.5" /> <span>Destination Label (Desa/Kecamatan)</span></Label>
                 <Input required placeholder="e.g. Dramaga, Bogor" value={formData.destination_zone} onChange={(e) => setFormData({ ...formData, destination_zone: e.target.value })} />
               </div>
 
-              <div className="space-y-2 col-span-2 md:col-span-1">
+              <div className="space-y-2 sm:col-span-2 md:col-span-1">
                 <Label>Destination Coordinates (Lat / Lng)</Label>
                 <div className="flex flex-col gap-2">
                   <div className="flex gap-2">
@@ -190,7 +189,7 @@ export default function NewShipmentPage() {
               </div>
 
               <div className="space-y-2">
-                <Label className="flex items-center gap-2"><TruckIcon className="w-4 h-4 text-amber-500" /> Vehicle Type</Label>
+                <Label className="flex items-start gap-2"><TruckIcon className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" /> <span>Vehicle Type</span></Label>
                 <Select value={formData.vehicle_type} onValueChange={(v) => v && setFormData({ ...formData, vehicle_type: v })}>
                   <SelectTrigger className="w-full">
                     <SelectValue placeholder="Select Vehicle">
@@ -213,12 +212,12 @@ export default function NewShipmentPage() {
               </div>
 
               <div className="space-y-2">
-                <Label className="flex items-center gap-2"><CalendarIcon className="w-4 h-4 text-purple-500" /> SLA Deadline</Label>
+                <Label className="flex items-start gap-2"><CalendarIcon className="w-4 h-4 text-purple-500 shrink-0 mt-0.5" /> <span>SLA Deadline</span></Label>
                 <Input required type="datetime-local" value={formData.sla_deadline} onChange={(e) => setFormData({ ...formData, sla_deadline: e.target.value })} />
               </div>
 
               <div className="space-y-2">
-                <Label className="flex items-center gap-2"><PackageIcon className="w-4 h-4 text-slate-500" /> Total Weight (kg)</Label>
+                <Label className="flex items-start gap-2"><PackageIcon className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" /> <span>Total Weight (kg)</span></Label>
                 <Input required type="number" min="0.1" step="0.1" value={formData.load_weight_kg} onChange={(e) => setFormData({ ...formData, load_weight_kg: e.target.value })} />
               </div>
 
@@ -229,18 +228,20 @@ export default function NewShipmentPage() {
 
             </div>
           </CardContent>
-          <CardFooter className="flex justify-end gap-4 border-t p-6 mt-8 bg-slate-50/50">
-            <Button variant="ghost" type="button" onClick={() => router.push("/")} disabled={loading}>Cancel</Button>
-            <Button type="submit" disabled={loading} className="bg-blue-600 hover:bg-blue-700">
-              {loading ? <Loader2Icon className="w-4 h-4 mr-2 animate-spin" /> : <CheckCircle2Icon className="w-4 h-4 mr-2" />}
-              Save & Calculate AI Metrics
+          <CardFooter className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 sm:gap-4 border-t p-4 sm:p-6 mt-8 bg-slate-50/50">
+            <Link href="/" className={cn(buttonVariants({ variant: "ghost" }), "w-full sm:w-auto")}>
+              Cancel
+            </Link>
+            <Button type="submit" disabled={loading} className="bg-blue-600 hover:bg-blue-700 w-full sm:w-auto h-auto py-2.5">
+              {loading ? <Loader2Icon className="w-4 h-4 mr-2 animate-spin shrink-0" /> : <CheckCircle2Icon className="w-4 h-4 mr-2 shrink-0" />}
+              <span className="whitespace-normal text-left">Save & Calculate AI Metrics</span>
             </Button>
           </CardFooter>
         </form>
       </Card>
 
       <Dialog open={pickingLocation} onOpenChange={setPickingLocation}>
-        <DialogContent className="sm:max-w-[500px]">
+        <DialogContent className="w-[95vw] sm:max-w-[500px]">
           <DialogHeader>
             <DialogTitle>Pick Destination Location</DialogTitle>
             <DialogDescription>

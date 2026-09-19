@@ -53,7 +53,7 @@ export function NotificationCenter() {
           <Button
             variant="outline"
             size="sm"
-            className="relative gap-2 border-border/80 hover:bg-muted/60"
+            className="relative gap-2 border-primary/30 text-primary hover:bg-primary/10 hover:text-primary transition-all active:scale-95"
             aria-label={`Notifications, ${count} critical`}
           />
         }
