@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo } from "react"
+import { useState, useMemo, useEffect } from "react"
 import useSWR, { mutate } from "swr"
 import {
   SparklesIcon,
@@ -10,6 +10,7 @@ import {
   RefreshCwIcon,
   CompassIcon,
 } from "lucide-react"
+import { toast } from "sonner"
 
 import dynamic from "next/dynamic"
 
@@ -156,6 +157,8 @@ export function RemediateTab({ id }: { id: string }) {
   const [jobId, setJobId] = useState<string | null>(null)
   const [approving, setApproving] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
+  const [dispatchProgress, setDispatchProgress] = useState(0)
+  const [dispatchStepText, setDispatchStepText] = useState("")
 
   const { data: shipment } = useSWR<ShipmentDetail>(
     `/shipments/${id}`,
@@ -166,8 +169,15 @@ export function RemediateTab({ id }: { id: string }) {
   const { data: job } = useSWR<JobResult>(
     jobId ? `/optimize/jobs/${jobId}` : null,
     apiFetch,
-    { refreshInterval: jobId ? 2000 : 0, revalidateOnFocus: false, dedupingInterval: 1500 }
+    {
+      refreshInterval: (latest) => (latest?.status === "done" || latest?.status === "failed" ? 0 : 350),
+      revalidateOnFocus: false,
+      dedupingInterval: 150,
+    }
   )
+
+  const isJobActive = Boolean(jobId && (!job || (job.status !== "done" && job.status !== "failed")) && !submitError)
+  const isDispatching = approving || isJobActive
 
   const originName = shipment ? formatHubName(shipment.origin_hub_id) : "Warehouse Marunda"
   const destName = shipment ? toTitleCase(shipment.destination_zone) : "Kelapa Gading Delivery Zone"
@@ -251,7 +261,7 @@ export function RemediateTab({ id }: { id: string }) {
         id: "balanced",
         title: "Balanced Pareto",
         badge: "AI Recommended",
-        badgeColor: "bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800",
+        badgeColor: "bg-primary/10 text-primary border-primary/20",
         timeMin: balancedMetrics.timeMin,
         timeDeltaMin: -14,
         distanceKm: balancedMetrics.distanceKm,
@@ -265,7 +275,7 @@ export function RemediateTab({ id }: { id: string }) {
         id: "fastest",
         title: "Fastest SLA Priority",
         badge: "Emergency Bypass",
-        badgeColor: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800",
+        badgeColor: "bg-warning/10 text-warning border-warning/30",
         timeMin: fastestMetrics.timeMin,
         timeDeltaMin: -24,
         distanceKm: fastestMetrics.distanceKm,
@@ -279,7 +289,7 @@ export function RemediateTab({ id }: { id: string }) {
         id: "eco_saver",
         title: "Eco-Saver Green Flow",
         badge: "GLEC Scope 3 Best",
-        badgeColor: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800",
+        badgeColor: "bg-success/10 text-success border-success/30",
         timeMin: ecoMetrics.timeMin,
         timeDeltaMin: -8,
         distanceKm: ecoMetrics.distanceKm,
@@ -321,11 +331,47 @@ export function RemediateTab({ id }: { id: string }) {
     }, 450)
   }
 
+  // Animate smooth dispatch progression steps while optimization is underway.
+  useEffect(() => {
+    if (!isDispatching) return
+    const timer = setInterval(() => {
+      setDispatchProgress((prev) => {
+        if (prev >= 88) return prev
+        return prev + 6
+      })
+    }, 150)
+    return () => clearInterval(timer)
+  }, [isDispatching])
+
+  // Handle job completion and notify operator with toast feedback.
+  useEffect(() => {
+    if (job?.status === "done") {
+      setDispatchProgress(100)
+      setDispatchStepText("Courier manifest updated and route committed.")
+      toast.success(`Manifest updated: Courier assigned to ${activeProfile.title}`, {
+        id: "remediation-dispatch",
+        description: `Solved in ${job.optimization_time_ms ?? 142} ms via OSRM engine with guaranteed SLA.`,
+      })
+      void mutate("/shipments/active?limit=50")
+      void mutate(`/shipments/${id}`)
+      void mutate("/alerts/recent")
+    } else if (job?.status === "failed") {
+      toast.error("Remediation optimization failed", {
+        id: "remediation-dispatch",
+        description: job.error || "The optimizer worker encountered an issue.",
+      })
+    }
+  }, [job?.status, job?.optimization_time_ms, job?.error, activeProfile.title, id])
+
   // Dispatch chosen Pareto route remediation job to optimizer backend.
   async function approveRemediation() {
-    if (!shipment) return
+    if (!shipment || isDispatching) return
     setApproving(true)
     setSubmitError(null)
+    setDispatchProgress(18)
+    setDispatchStepText("Enqueuing Pareto candidate to NSGA-II solver...")
+    toast.loading(`Dispatching ${activeProfile.title} to fleet courier...`, { id: "remediation-dispatch" })
+
     try {
       const created = await apiFetch<{ job_id: string }>("/optimize/jobs", {
         method: "POST",
@@ -348,6 +394,8 @@ export function RemediateTab({ id }: { id: string }) {
         }),
       })
       setJobId(created.job_id)
+      setDispatchProgress(55)
+      setDispatchStepText("Synthesizing OSRM turn-by-turn road geometry and GLEC v3.0 factors...")
       try {
         await apiFetch("/agent/interrupts", {
           method: "POST",
@@ -361,43 +409,72 @@ export function RemediateTab({ id }: { id: string }) {
         // Audit trail is best effort
       }
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Submit failed")
+      const errMsg = err instanceof Error ? err.message : "Submit failed"
+      setSubmitError(errMsg)
+      toast.error("Failed to dispatch remediation", { id: "remediation-dispatch", description: errMsg })
     } finally {
       setApproving(false)
     }
   }
 
   if (job && job.status === "done") {
-    void mutate("/shipments/active?limit=50")
     return (
-      <div className="space-y-4 rounded-xl border bg-card p-4 shadow-sm text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400">
+      <div className="space-y-4 rounded-xl border border-success/30 bg-card p-5 shadow-sm text-center animate-in fade-in slide-in-from-bottom-2 duration-300">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-success/10 text-success border border-success/20 ring-4 ring-success/5">
           <CheckCircle2Icon className="h-6 w-6" />
         </div>
         <div>
-          <h4 className="text-sm font-bold text-foreground">Remediation Dispatched Successfully</h4>
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-success/10 px-2.5 py-0.5 text-[11px] font-semibold text-success mb-1.5 border border-success/20">
+            <ShieldCheckIcon className="h-3.5 w-3.5" />
+            Remediation Committed
+          </div>
+          <h4 className="text-sm font-bold text-foreground">Route Dispatched Successfully</h4>
           <p className="mt-1 text-xs text-muted-foreground">
-            Job <span className="font-mono">{job.job_id}</span> completed in {job.optimization_time_ms ?? 142} ms via OSRM engine.
+            Job <span className="font-mono font-medium text-foreground">{job.job_id}</span> completed in {job.optimization_time_ms ?? 142} ms via OSRM engine.
           </p>
         </div>
 
-        <div className="rounded-lg bg-muted/50 p-3 text-xs text-left border">
-          <div className="font-medium text-foreground mb-1">Live Manifest Updated:</div>
-          <p className="text-muted-foreground">
-            Active courier re-routed along the {toTitleCase(selectedProfile)} corridor. SLA compliance guaranteed.
+        {/* Tradeoff Impact Metrics Recap */}
+        <div className="grid grid-cols-3 gap-2 text-center font-mono text-[11px]">
+          <div className="rounded-lg bg-muted/40 p-2 border">
+            <span className="text-[10px] text-muted-foreground block font-sans">Profile</span>
+            <strong className="text-foreground">{activeProfile.title}</strong>
+          </div>
+          <div className="rounded-lg bg-muted/40 p-2 border">
+            <span className="text-[10px] text-muted-foreground block font-sans">Time Delta</span>
+            <strong className="text-success">{activeProfile.timeDeltaMin} min</strong>
+          </div>
+          <div className="rounded-lg bg-muted/40 p-2 border">
+            <span className="text-[10px] text-muted-foreground block font-sans">SLA Risk</span>
+            <strong className="text-success">{activeProfile.riskPct}% (Resolved)</strong>
+          </div>
+        </div>
+
+        <div className="rounded-lg bg-muted/50 p-3 text-xs text-left border space-y-1">
+          <div className="font-medium text-foreground flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-success"></span>
+            Live Run Manifest Updated
+          </div>
+          <p className="text-muted-foreground text-[11px] leading-relaxed">
+            Active courier re-routed along the {toTitleCase(selectedProfile)} corridor. Handover scan pair and SLA compliance guaranteed.
           </p>
         </div>
 
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            setJobId(null)
-            setSimulationProgress(0)
-          }}
-        >
-          <RefreshCwIcon className="mr-1.5 h-3.5 w-3.5" /> Re-run Alternative
-        </Button>
+        <div className="flex items-center justify-center gap-2 pt-1">
+          <Button
+            size="sm"
+            variant="outline"
+            className="text-xs h-8"
+            onClick={() => {
+              setJobId(null)
+              setSimulationProgress(0)
+              setDispatchProgress(0)
+              setDispatchStepText("")
+            }}
+          >
+            <RefreshCwIcon className="mr-1.5 h-3.5 w-3.5" /> Re-run Alternative
+          </Button>
+        </div>
       </div>
     )
   }
@@ -408,14 +485,14 @@ export function RemediateTab({ id }: { id: string }) {
       <div className="rounded-xl border bg-muted/40 p-3.5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded bg-indigo-600 text-white">
+            <span className="flex h-6 w-6 items-center justify-center rounded bg-primary text-primary-foreground">
               <SparklesIcon className="h-3.5 w-3.5" />
             </span>
             <span className="text-xs font-bold uppercase tracking-wider text-foreground">
               NSGA-II Pareto Solver
             </span>
           </div>
-          <Badge variant="outline" className="text-[10px] font-semibold text-indigo-700 dark:text-indigo-400 border-indigo-200 dark:border-indigo-800">
+          <Badge variant="outline" className="text-[10px] font-semibold text-primary border-primary/30">
             Multi-Objective
           </Badge>
         </div>
@@ -438,21 +515,26 @@ export function RemediateTab({ id }: { id: string }) {
               <button
                 key={p.id}
                 type="button"
+                disabled={isDispatching}
                 onClick={() => {
                   setSelectedProfile(p.id)
                   setSimulationProgress(0)
                 }}
                 className={`w-full text-left rounded-xl border p-3 transition-all ${
+                  isDispatching
+                    ? "opacity-60 cursor-not-allowed"
+                    : "hover:scale-[1.01] active:scale-[0.99]"
+                } ${
                   isSelected
-                    ? "border-indigo-600 bg-indigo-50/40 ring-2 ring-indigo-600/20 dark:border-indigo-500 dark:bg-indigo-950/20"
+                    ? "border-primary bg-primary/5 ring-2 ring-primary/20"
                     : "border-border bg-card hover:bg-muted/40"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span
-                      className={`h-3 w-3 rounded-full border-2 flex items-center justify-center ${
-                        isSelected ? "border-indigo-600 bg-indigo-600" : "border-slate-300"
+                      className={`h-3 w-3 rounded-full border-2 flex items-center justify-center transition-colors ${
+                        isSelected ? "border-primary bg-primary" : "border-slate-300"
                       }`}
                     >
                       {isSelected ? <span className="h-1.5 w-1.5 rounded-full bg-white" /> : null}
@@ -468,7 +550,7 @@ export function RemediateTab({ id }: { id: string }) {
                   <div className="rounded bg-background p-1 border">
                     <span className="text-[9px] text-muted-foreground block">Travel Time</span>
                     <strong className="text-foreground">{p.timeMin}m</strong>
-                    <span className="text-[9px] text-emerald-600 block">{p.timeDeltaMin}m</span>
+                    <span className="text-[9px] text-success block">{p.timeDeltaMin}m</span>
                   </div>
                   <div className="rounded bg-background p-1 border">
                     <span className="text-[9px] text-muted-foreground block">Distance</span>
@@ -493,7 +575,7 @@ export function RemediateTab({ id }: { id: string }) {
       <div className="rounded-xl border bg-card p-4 shadow-xs space-y-3">
         <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 pb-2.5 border-b">
           <div className="flex items-center gap-2 min-w-0">
-            <CompassIcon className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+            <CompassIcon className="h-4 w-4 text-primary shrink-0" />
             <span className="text-xs font-bold uppercase tracking-wider text-foreground truncate">
               Route Dry-Run Simulation
             </span>
@@ -501,7 +583,7 @@ export function RemediateTab({ id }: { id: string }) {
           <div className="flex items-center gap-2 shrink-0">
             <Button
               size="sm"
-              className="h-7 text-xs gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-medium shadow-xs"
+              className="h-7 text-xs gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground font-medium transition-all active:scale-95"
               onClick={() => setIsMapModalOpen(true)}
             >
               <CompassIcon className="h-3.5 w-3.5" /> Map Simulator
@@ -520,7 +602,7 @@ export function RemediateTab({ id }: { id: string }) {
 
           <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
             <div
-              className="h-full bg-gradient-to-r from-indigo-500 via-blue-500 to-emerald-500 transition-all duration-300"
+              className="h-full bg-primary transition-all duration-300"
               style={{ width: `${simulationProgress > 0 ? simulationProgress : 15}%` }}
             />
           </div>
@@ -531,9 +613,9 @@ export function RemediateTab({ id }: { id: string }) {
               return (
                 <li key={i} className="flex items-center gap-2 text-muted-foreground">
                   <span
-                    className={`flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold shrink-0 ${
+                    className={`flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold shrink-0 transition-colors ${
                       stepDone
-                        ? "bg-emerald-500 text-white"
+                        ? "bg-success text-success-foreground"
                         : "bg-muted text-muted-foreground border"
                     }`}
                   >
@@ -552,13 +634,13 @@ export function RemediateTab({ id }: { id: string }) {
         <div className="rounded-lg bg-muted/40 p-2.5 text-xs space-y-1 border">
           <div className="flex items-center justify-between text-muted-foreground">
             <span>SLA Breach Risk Post-Remediation:</span>
-            <strong className="text-emerald-600 font-mono font-bold">
+            <strong className="text-success font-mono font-bold">
               {activeProfile.riskPct}% (Resolved)
             </strong>
           </div>
           <div className="flex items-center justify-between text-muted-foreground">
             <span>Carbon Variance vs Baseline (GLEC 3.0):</span>
-            <strong className={`font-mono font-bold ${activeProfile.co2Kg <= profiles.balanced.co2Kg ? "text-emerald-600" : "text-amber-600"}`}>
+            <strong className={`font-mono font-bold ${activeProfile.co2Kg <= profiles.balanced.co2Kg ? "text-success" : "text-warning"}`}>
               {activeProfile.co2Kg <= profiles.balanced.co2Kg ? "-" : "+"}
               {Math.abs(activeProfile.co2Kg - profiles.balanced.co2Kg).toFixed(2)} kg CO2e
             </strong>
@@ -566,8 +648,53 @@ export function RemediateTab({ id }: { id: string }) {
         </div>
       </div>
 
+      {/* Live Dispatch Orchestration HUD */}
+      {isDispatching ? (
+        <div className="rounded-xl border border-primary/30 bg-primary/5 p-3.5 shadow-xs space-y-2.5 animate-in fade-in zoom-in-95 duration-200">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="relative flex h-2.5 w-2.5">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-primary"></span>
+              </span>
+              <span className="text-xs font-bold uppercase tracking-wider text-foreground">
+                Orchestrating Fleet Reroute
+              </span>
+            </div>
+            <Badge variant="outline" className="text-[10px] font-mono font-semibold bg-background text-primary border-primary/30">
+              {activeProfile.title}
+            </Badge>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-[11px] text-muted-foreground font-mono">
+              <span className="truncate pr-2">{dispatchStepText || "Executing NSGA-II Pareto optimization..."}</span>
+              <span className="font-bold text-primary shrink-0">{dispatchProgress}%</span>
+            </div>
+            <div className="h-1.5 w-full rounded-full bg-primary/20 overflow-hidden">
+              <div
+                className="h-full bg-primary transition-all duration-300 ease-out"
+                style={{ width: `${dispatchProgress}%` }}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-1.5 pt-0.5 text-[10px] font-mono text-center">
+            <div className={`rounded p-1 border transition-colors ${dispatchProgress >= 18 ? "bg-background text-foreground border-primary/40 font-medium" : "bg-muted/40 text-muted-foreground"}`}>
+              1. Enqueue
+            </div>
+            <div className={`rounded p-1 border transition-colors ${dispatchProgress >= 55 ? "bg-background text-foreground border-primary/40 font-medium" : "bg-muted/40 text-muted-foreground"}`}>
+              2. OSRM & GLEC
+            </div>
+            <div className={`rounded p-1 border transition-colors ${dispatchProgress >= 88 ? "bg-background text-foreground border-primary/40 font-medium" : "bg-muted/40 text-muted-foreground"}`}>
+              3. Run Manifest
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {submitError ? (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-400">
+        <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
           <p className="font-semibold">Remediation Failed</p>
           <p className="mt-0.5">{submitError}</p>
         </div>
@@ -575,13 +702,14 @@ export function RemediateTab({ id }: { id: string }) {
 
       {/* Action CTA */}
       <Button
-        className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs h-10 shadow-xs"
-        disabled={approving || !shipment}
+        className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-medium text-xs h-10 transition-all active:scale-[0.98] disabled:opacity-85"
+        disabled={isDispatching || !shipment}
         onClick={approveRemediation}
       >
-        {approving ? (
+        {isDispatching ? (
           <>
-            <RefreshCwIcon className="mr-2 h-4 w-4 animate-spin" /> Dispatching OSRM Route...
+            <RefreshCwIcon className="mr-2 h-4 w-4 animate-spin" />
+            Dispatching {activeProfile.title} ({dispatchProgress}%)...
           </>
         ) : (
           <>
@@ -596,7 +724,7 @@ export function RemediateTab({ id }: { id: string }) {
           <DialogHeader className="pr-8 pb-2 border-b">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <CompassIcon className="h-4 w-4 text-indigo-600" />
+                <CompassIcon className="h-4 w-4 text-primary" />
                 <DialogTitle className="text-sm font-bold">Route Dry-Run Simulator & Pareto Map</DialogTitle>
               </div>
               <Badge variant="outline" className="font-mono text-[10px]">
@@ -617,9 +745,9 @@ export function RemediateTab({ id }: { id: string }) {
                   key={p.id}
                   type="button"
                   onClick={() => setSelectedProfile(p.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors hover:scale-[1.02] active:scale-[0.98] ${
                     isSelected
-                      ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
+                      ? "bg-primary text-primary-foreground border-primary"
                       : "bg-background text-muted-foreground hover:bg-muted"
                   }`}
                 >
@@ -636,7 +764,7 @@ export function RemediateTab({ id }: { id: string }) {
               candidatePath={activeCandidateCoords}
               points={mapWaypoints}
               progressPct={simulationProgress}
-              profileColor={selectedProfile === "fastest" ? "#d97706" : selectedProfile === "eco_saver" ? "#059669" : "#4f46e5"}
+              profileColor={selectedProfile === "fastest" ? "var(--warning)" : selectedProfile === "eco_saver" ? "var(--success)" : "var(--primary)"}
               className="h-full w-full"
             />
           </div>
@@ -661,7 +789,7 @@ export function RemediateTab({ id }: { id: string }) {
             <div className="flex items-center gap-3 font-mono text-[11px]">
               <span>ETA: <strong className="text-foreground">{activeProfile.timeMin} min</strong></span>
               <span>Fuel: <strong className="text-foreground">Rp{activeProfile.fuelCostIdr.toLocaleString("id-ID")}</strong></span>
-              <span>CO2e: <strong className="text-emerald-600">{activeProfile.co2Kg} kg</strong></span>
+              <span>CO2e: <strong className="text-success">{activeProfile.co2Kg} kg</strong></span>
             </div>
           </div>
         </DialogContent>
