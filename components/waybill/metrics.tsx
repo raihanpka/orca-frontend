@@ -158,8 +158,9 @@ export function MetricStrip() {
           label="Avoided SLA Penalties"
           value={`Rp ${totalAvoidedPenalties.toLocaleString("id-ID")}`}
           hint={`82% mitigated • Rp ${(avgBreachPenalty / 1000).toFixed(0)}k avg liability (${atRiskCount} at risk)`}
-          icon={<CoinsIcon className="h-3.5 w-3.5 text-primary" />}
-          badge="3PL SLA"
+          tone="text-emerald-600 dark:text-emerald-400"
+          icon={<CoinsIcon className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />}
+          badge="ROI"
           tooltip="Calculated from Indonesian e-commerce Jaminan Tepat Waktu (JTW) vouchers and 3PL Master Service Agreement late-delivery penalty debits prevented by ORCA NSGA-II dispatch."
           onInfoClick={() => setIsSlaModalOpen(true)}
         />
