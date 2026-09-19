@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useRef, useEffect, useMemo, type ReactNode } from "react"
+import { useState, useRef, useEffect, useMemo } from "react"
 import {
   SparklesIcon,
   XIcon,
@@ -15,38 +15,23 @@ import {
   MessageCircleIcon,
   AlertTriangleIcon,
   ActivityIcon,
+  RefreshCwIcon,
+  CpuIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { apiFetch, API_BASE, API_TOKEN } from "@/lib/api"
 import { useWaybill } from "@/store/waybill"
+import {
+  useCopilotStore,
+  type ToolCall,
+  type QuickAction,
+  type Subagent,
+} from "@/store/copilot"
 import { mutate } from "swr"
-
-type ToolCall = {
-  id: string
-  name: string
-  description?: string
-  status?: string
-  result?: string
-}
-
-type QuickAction = {
-  id: string
-  label: string
-  tool: string
-  waybill_id?: string
-  requires_approval?: boolean
-}
-
-type Subagent = {
-  id: string
-  name: string
-  role: string
-  status?: string
-  summary?: string
-}
 
 type AskResponse = {
   answer: string
@@ -83,33 +68,28 @@ type ResolveEffect = {
   note?: string
 }
 
-type ChatMsg = {
-  role: "user" | "agent"
-  text: string
-  citations?: string[]
-  waybillId?: string | null
-  toolCalls?: ToolCall[]
-  subagents?: Subagent[]
-  quickActions?: QuickAction[]
-  waLink?: string
-}
-
 type SuggestionItem = {
   label: string
   prompt: string
   icon: string
 }
 
-const SUGGESTED_PROMPTS: SuggestionItem[] = [
+const GENERAL_PROMPT_POOL: SuggestionItem[] = [
   { label: "High Delay Risk", prompt: "Which shipments have high delay risk?", icon: "🚨" },
   { label: "Hub Bottlenecks", prompt: "Summarize hub dwell time bottlenecks", icon: "⏱" },
   { label: "Carbon Savings", prompt: "What is our today GLEC carbon savings?", icon: "🌱" },
   { label: "Kondisi Hub Cakung", prompt: "Bagaimana kondisi Hub Cakung?", icon: "📍" },
-  { label: "Waybill Custody Gaps", prompt: "Show custody gaps for high-risk waybills", icon: "🔍" },
-  { label: "Carrier Trust Ranking", prompt: "Which carrier has the lowest trust score?", icon: "🚚" },
-  { label: "Pengiriman Paling Buruk", prompt: "apa yang paling buruk id nya", icon: "⚠️" },
+  { label: "Custody Gaps", prompt: "Show custody gaps for high-risk waybills", icon: "🔍" },
+  { label: "Carrier Trust", prompt: "Which carrier has the lowest trust score?", icon: "🚚" },
+  { label: "Pengiriman Terburuk", prompt: "apa yang paling buruk id nya", icon: "⚠️" },
   { label: "Pareto Reroute", prompt: "Recommend Pareto reroute for critical orders", icon: "⚡" },
-  { label: "Traffic & SLA Risk", prompt: "Bagaimana kondisi traffic dan resiko SLA Jabodetabek hari ini?", icon: "🗺️" },
+  { label: "Traffic & Kemacetan", prompt: "Bagaimana kondisi kemacetan Jabodetabek hari ini?", icon: "🗺️" },
+]
+
+const WAYBILL_PROMPT_POOL: SuggestionItem[] = [
+  { label: "Audit Delay Factors", prompt: "Explain the LightGBM delay factors for this waybill", icon: "🔍" },
+  { label: "Simulate Reroute", prompt: "Recommend an NSGA-II Pareto reroute alternative for this waybill", icon: "⚡" },
+  { label: "Custody & Dwell", prompt: "Show custody gaps and dwell times for this waybill", icon: "📋" },
 ]
 
 const INTERRUPT_DEFAULT_ARGS: Record<string, Record<string, string>> = {
@@ -205,24 +185,135 @@ function FormattedText({
   )
 }
 
+function TelemetryAuditCard({
+  citations,
+  toolCalls,
+  subagents,
+}: {
+  citations?: string[]
+  toolCalls?: ToolCall[]
+  subagents?: Subagent[]
+}) {
+  const [expanded, setExpanded] = useState(false)
+  const totalCount = (citations?.length ?? 0) + (toolCalls?.length ?? 0) + (subagents?.length ?? 0)
+  if (totalCount === 0) return null
+
+  return (
+    <div className="mt-2.5 pt-2 border-t border-border/70 select-none">
+      <button
+        type="button"
+        onClick={() => setExpanded(!expanded)}
+        className="flex items-center justify-between w-full text-[10px] font-semibold text-muted-foreground hover:text-foreground py-1 px-1.5 rounded hover:bg-muted/60 transition-colors group"
+      >
+        <div className="flex items-center gap-1.5">
+          <DatabaseIcon className="h-3 w-3 text-primary group-hover:scale-105 transition-transform" />
+          <span>
+            Reasoning &amp; Provenance ({citations?.length ?? 0} sources · {toolCalls?.length ?? 0} tools)
+          </span>
+        </div>
+        <div className="flex items-center gap-1 text-[10px] font-mono text-primary group-hover:underline">
+          <span>{expanded ? "Hide" : "Inspect"}</span>
+          {expanded ? <ChevronUpIcon className="h-3 w-3" /> : <ChevronDownIcon className="h-3 w-3" />}
+        </div>
+      </button>
+
+      {expanded && (
+        <div className="mt-2 space-y-2 pl-1 animate-in fade-in duration-150">
+          {citations && citations.length > 0 && (
+            <div className="space-y-1">
+              <span className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground block">
+                Grounding Evidence
+              </span>
+              <div className="flex flex-wrap gap-1">
+                {citations.map((cite, i) => (
+                  <span
+                    key={i}
+                    className="inline-flex items-center gap-1 font-mono text-[9.5px] bg-muted/70 text-foreground px-1.5 py-0.5 rounded border border-border"
+                  >
+                    <CheckCircle2Icon className="h-2.5 w-2.5 text-emerald-600" />
+                    {cite}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {toolCalls && toolCalls.length > 0 && (
+            <div className="space-y-1">
+              <span className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground block">
+                Executed Telemetry Tools
+              </span>
+              <div className="space-y-1">
+                {toolCalls.map((call) => (
+                  <div
+                    key={call.id}
+                    className="flex items-center gap-1.5 text-[10px] font-mono bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 rounded border border-emerald-500/20"
+                  >
+                    <ActivityIcon className="h-2.5 w-2.5 shrink-0" />
+                    <span className="font-bold">{call.name}</span>
+                    {call.description && <span className="opacity-75 truncate">· {call.description}</span>}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {subagents && subagents.length > 0 && (
+            <div className="flex flex-wrap gap-1 pt-0.5">
+              {subagents.map((sa) => (
+                <span
+                  key={sa.id}
+                  className="inline-flex items-center gap-1 text-[9.5px] bg-muted/60 text-muted-foreground px-2 py-0.5 rounded border border-border font-medium"
+                >
+                  <CpuIcon className="h-2.5 w-2.5 text-primary" />
+                  {sa.name} ({sa.role})
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function FloatingCopilot() {
   const [isOpen, setIsOpen] = useState(false)
   const selectedWaybillId = useWaybill((s) => s.selectedId)
   const openWaybill = useWaybill((s) => s.open)
 
-  const [messages, setMessages] = useState<ChatMsg[]>([
-    {
-      role: "agent",
-      text: "Hello, I am ORCA Decision Intelligence Copilot. I monitor delivery streams, explain LightGBM risk factors, and simulate NSGA-II rerouting alternatives. How can I assist dispatch today?",
-    },
-  ])
+  // Persistent store via Zustand (restores chat history safely across reloads)
+  const messages = useCopilotStore((s) => s.messages)
+  const addMessage = useCopilotStore((s) => s.addMessage)
+  const patchLastMessage = useCopilotStore((s) => s.patchLastMessage)
+  const removeLastMessage = useCopilotStore((s) => s.removeLastMessage)
+  const resetMessages = useCopilotStore((s) => s.resetMessages)
+
   const [input, setInput] = useState("")
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
   const [pending, setPending] = useState<PendingInterrupt | null>(null)
   const [resolving, setResolving] = useState(false)
+  const [suggestionSeed, setSuggestionSeed] = useState(0)
   const messagesEndRef = useRef<HTMLDivElement>(null)
-  const suggestionsScrollRef = useRef<HTMLDivElement>(null)
+
+  // Rehydrate store on client mount
+  useEffect(() => {
+    void useCopilotStore.persist.rehydrate()
+  }, [])
+
+  // Purely derived 3 suggestions (deterministic, zero cascading render or SSR mismatch)
+  const suggestions = useMemo(() => {
+    if (selectedWaybillId) {
+      return WAYBILL_PROMPT_POOL.slice(0, 3)
+    }
+    const offset = (suggestionSeed * 3) % GENERAL_PROMPT_POOL.length
+    const result: SuggestionItem[] = []
+    for (let i = 0; i < 3; i++) {
+      result.push(GENERAL_PROMPT_POOL[(offset + i) % GENERAL_PROMPT_POOL.length])
+    }
+    return result
+  }, [selectedWaybillId, suggestionSeed])
 
   useEffect(() => {
     if (isOpen) {
@@ -231,24 +322,21 @@ export function FloatingCopilot() {
   }, [messages, isOpen])
 
   function handleResetChat() {
-    setMessages([
-      {
-        role: "agent",
-        text: "Hello, I am ORCA Decision Intelligence Copilot. I monitor delivery streams, explain LightGBM risk factors, and simulate NSGA-II rerouting alternatives. How can I assist dispatch today?",
-      },
-    ])
+    resetMessages()
     setPending(null)
     setSendError(null)
     setInput("")
+    setSuggestionSeed((s) => s + 1)
   }
 
   async function handleSend(textToSend?: string) {
     const text = (textToSend || input).trim()
     if (!text || sending) return
 
+    const nowStr = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })
     setSending(true)
     setSendError(null)
-    setMessages((prev) => [...prev, { role: "user", text }])
+    addMessage({ role: "user", text, timestamp: nowStr })
     if (!textToSend) setInput("")
 
     const history: AgentHistoryMessage[] = messages.slice(-6).map((m) => ({
@@ -256,15 +344,7 @@ export function FloatingCopilot() {
       content: m.text,
     }))
 
-    setMessages((prev) => [...prev, { role: "agent", text: "" }])
-
-    const patchLast = (patch: Partial<ChatMsg>) => {
-      setMessages((prev) => {
-        const next = [...prev]
-        next[next.length - 1] = { ...next[next.length - 1], ...patch }
-        return next
-      })
-    }
+    addMessage({ role: "agent", text: "", timestamp: nowStr })
 
     try {
       const response = await fetch(`${API_BASE}/agent/ask/stream`, {
@@ -292,7 +372,7 @@ export function FloatingCopilot() {
           if (!evt) continue
           if (evt.event === "meta") {
             const meta = JSON.parse(evt.data) as AskResponse
-            patchLast({
+            patchLastMessage({
               citations: meta.citations,
               waybillId: meta.waybill_id,
               toolCalls: meta.tool_calls,
@@ -301,16 +381,16 @@ export function FloatingCopilot() {
             })
           } else if (evt.event === "token") {
             streamedText += JSON.parse(evt.data).text
-            patchLast({ text: streamedText })
+            patchLastMessage({ text: streamedText })
           }
         }
       }
 
       if (!streamedText) {
-        setMessages((prev) => prev.slice(0, -1))
+        removeLastMessage()
       }
     } catch (err) {
-      setMessages((prev) => prev.slice(0, -1))
+      removeLastMessage()
       setSendError(err instanceof Error ? err.message : "Failed to query Copilot agent")
     } finally {
       setSending(false)
@@ -363,7 +443,8 @@ export function FloatingCopilot() {
       } else if (decision === "reject") {
         text += "\nNo state change applied."
       }
-      setMessages((prev) => [...prev, { role: "agent", text, waLink }])
+      const nowStr = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })
+      addMessage({ role: "agent", text, waLink, timestamp: nowStr })
       setPending(null)
     } catch (err) {
       setSendError(err instanceof Error ? err.message : "Failed to resolve action")
@@ -425,7 +506,7 @@ export function FloatingCopilot() {
                 type="button"
                 onClick={handleResetChat}
                 className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-                title="Reset conversation"
+                title="Reset conversation and memory"
                 aria-label="Reset conversation"
               >
                 <RotateCcwIcon className="h-4 w-4" />
@@ -463,19 +544,24 @@ export function FloatingCopilot() {
             {messages.map((msg, index) => {
               const isUser = msg.role === "user"
               return (
-                <div key={index} className={`flex gap-2.5 ${isUser ? "justify-end" : "justify-start"}`}>
-                  {!isUser && (
-                    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary border border-primary/20 text-xs font-bold mt-0.5 shadow-2xs">
-                      <BotIcon className="h-3.5 w-3.5" />
-                    </div>
-                  )}
+                <div key={index} className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
                   <div
-                    className={`max-w-[86%] rounded-2xl px-4 py-3 text-xs leading-relaxed shadow-xs transition-all ${
+                    className={`rounded-2xl px-4 py-3 text-xs leading-relaxed shadow-xs transition-all ${
                       isUser
-                        ? "bg-primary text-primary-foreground rounded-br-xs font-medium"
-                        : "bg-card text-foreground border border-border/80 rounded-tl-xs"
+                        ? "max-w-[85%] bg-primary text-primary-foreground rounded-br-xs font-medium ml-auto"
+                        : "w-full max-w-[94%] bg-card text-foreground border border-border/80 rounded-tl-xs"
                     }`}
                   >
+                    {!isUser && (
+                      <div className="flex items-center justify-between pb-1.5 mb-2 border-b border-border/60 text-[10px] text-muted-foreground select-none">
+                        <span className="font-semibold text-foreground flex items-center gap-1.5">
+                          <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                          Decision Intelligence
+                        </span>
+                        <span className="font-mono opacity-75">{msg.timestamp || "Live"}</span>
+                      </div>
+                    )}
+
                     {msg.text ? (
                       isUser ? (
                         <p className="whitespace-pre-wrap">{msg.text}</p>
@@ -505,49 +591,13 @@ export function FloatingCopilot() {
                       </div>
                     )}
 
-                    {/* Verified Grounding Evidence */}
-                    {msg.citations && msg.citations.length > 0 && (
-                      <div className="mt-3 pt-2 border-t border-border/70 space-y-1.5">
-                        <div className="flex items-center gap-1.5 text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
-                          <DatabaseIcon className="h-3 w-3 text-primary" />
-                          <span>Grounding Provenance</span>
-                        </div>
-                        <div className="flex flex-wrap gap-1">
-                          {msg.citations.map((cite, i) => (
-                            <span
-                              key={i}
-                              className="inline-flex items-center gap-1 font-mono text-[10px] bg-muted/60 text-foreground/80 px-2 py-0.5 rounded border border-border select-none"
-                            >
-                              <CheckCircle2Icon className="h-2.5 w-2.5 text-emerald-600" />
-                              {cite}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Tool Calls & Subagents Trace */}
-                    {((msg.toolCalls && msg.toolCalls.length > 0) || (msg.subagents && msg.subagents.length > 0)) && (
-                      <div className="mt-2.5 pt-2 border-t border-border/60 flex flex-wrap items-center gap-1.5 text-[10px]">
-                        {msg.toolCalls?.map((call) => (
-                          <span
-                            key={call.id}
-                            className="inline-flex items-center gap-1 font-mono bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 rounded border border-emerald-500/20"
-                          >
-                            <ActivityIcon className="h-2.5 w-2.5" />
-                            {call.name}
-                          </span>
-                        ))}
-                        {msg.subagents?.map((sa) => (
-                          <span
-                            key={sa.id}
-                            className="inline-flex items-center gap-1 bg-muted/70 text-muted-foreground px-2 py-0.5 rounded border border-border font-medium"
-                          >
-                            <BotIcon className="h-2.5 w-2.5 text-primary" />
-                            {sa.name}
-                          </span>
-                        ))}
-                      </div>
+                    {/* Collapsible Telemetry & Grounding Audit (Zero AI Slop) */}
+                    {!isUser && (
+                      <TelemetryAuditCard
+                        citations={msg.citations}
+                        toolCalls={msg.toolCalls}
+                        subagents={msg.subagents}
+                      />
                     )}
 
                     {/* Quick action buttons attached to agent response */}
@@ -630,28 +680,31 @@ export function FloatingCopilot() {
             </div>
           )}
 
-          {/* Quick Action Suggestion Chips - Smooth Horizontal Scroll */}
-          <div
-            ref={suggestionsScrollRef}
-            onWheel={(e) => {
-              if (e.deltaY !== 0 && suggestionsScrollRef.current) {
-                suggestionsScrollRef.current.scrollLeft += e.deltaY * 0.8
-              }
-            }}
-            className="px-3.5 py-2 border-t border-border/80 bg-background/80 flex gap-2 overflow-x-auto no-scrollbar scroll-smooth select-none"
-          >
-            {SUGGESTED_PROMPTS.map((item, i) => (
-              <button
-                key={i}
-                type="button"
-                onClick={() => handleSend(item.prompt)}
-                disabled={sending}
-                className="shrink-0 flex items-center gap-1.5 rounded-full border border-border/90 bg-card hover:bg-primary/5 hover:border-primary/40 hover:text-primary px-3 py-1.5 text-xs font-medium text-foreground/90 transition-all shadow-2xs active:scale-95 whitespace-nowrap cursor-pointer"
-              >
-                <span>{item.icon}</span>
-                <span>{item.label}</span>
-              </button>
-            ))}
+          {/* Quick Action Suggestion Chips - Exactly 3 Suggestions with Shuffle */}
+          <div className="px-3.5 py-2 border-t border-border/80 bg-background/90 flex items-center justify-between gap-1.5 select-none">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth flex-1 min-w-0">
+              {suggestions.map((item, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => handleSend(item.prompt)}
+                  disabled={sending}
+                  className="shrink-0 flex items-center gap-1.5 rounded-full border border-border/90 bg-card hover:bg-primary/5 hover:border-primary/40 hover:text-primary px-3 py-1.5 text-xs font-medium text-foreground/90 transition-all shadow-2xs active:scale-95 whitespace-nowrap cursor-pointer"
+                >
+                  <span>{item.icon}</span>
+                  <span>{item.label}</span>
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setSuggestionSeed((s) => s + 1)}
+              className="p-1.5 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors shrink-0"
+              title="Shuffle 3 suggestions"
+              aria-label="Shuffle suggestions"
+            >
+              <RefreshCwIcon className="h-3.5 w-3.5" />
+            </button>
           </div>
 
           {/* Input Box */}
