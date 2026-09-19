@@ -25,6 +25,22 @@ import {
 import { apiFetch, type ShipmentDetail } from "@/lib/api"
 import { formatHubName, toTitleCase } from "@/lib/utils"
 
+const internalFetch = (url: string) => fetch(url).then((r) => r.json())
+
+const HUB_COORDINATES: Record<string, [number, number]> = {
+  hub_cakung: [-6.170041, 106.940213],
+  hub_kebon_jeruk: [-6.190027, 106.770154],
+  hub_pasar_minggu: [-6.290034, 106.840196],
+  hub_kelapa_gading: [-6.160018, 106.910072],
+  hub_cikarang: [-6.370044, 107.160182],
+  hub_tangerang: [-6.180039, 106.630228],
+  hub_bekasi: [-6.230055, 106.990244],
+  hub_bogor: [-6.590064, 106.790097],
+  hub_depok: [-6.370081, 106.820143],
+  wh_marunda: [-6.110093, 106.960187],
+  hub_cawang: [-6.248300, 106.871100],
+}
+
 const SimulationMap = dynamic(
   () => import("@/components/maps/simulation-map").then((m) => m.SimulationMap),
   { ssr: false, loading: () => <div className="h-[360px] w-full bg-muted animate-pulse rounded-xl" /> }
@@ -156,8 +172,9 @@ export function RemediateTab({ id }: { id: string }) {
   const originName = shipment ? formatHubName(shipment.origin_hub_id) : "Warehouse Marunda"
   const destName = shipment ? toTitleCase(shipment.destination_zone) : "Kelapa Gading Delivery Zone"
 
-  const originLat = shipment?.customer_lat ? shipment.customer_lat + 0.08 : -6.185
-  const originLng = shipment?.customer_lng ? shipment.customer_lng - 0.06 : 106.945
+  const hubCoord = shipment?.origin_hub_id ? HUB_COORDINATES[shipment.origin_hub_id] : undefined
+  const originLat = hubCoord ? hubCoord[0] : (shipment?.customer_lat ? shipment.customer_lat + 0.08 : -6.185)
+  const originLng = hubCoord ? hubCoord[1] : (shipment?.customer_lng ? shipment.customer_lng - 0.06 : 106.945)
   const destLat = shipment?.customer_lat ?? -6.158
   const destLng = shipment?.customer_lng ?? 106.908
 
@@ -196,7 +213,7 @@ export function RemediateTab({ id }: { id: string }) {
   // Fetch real OSRM road geometry for baseline and candidate alternative
   const { data: baselineRouting } = useSWR<{ coordinates: [number, number][] }>(
     originLat && destLat ? `/api/routing?origin=${originLat},${originLng}&destination=${destLat},${destLng}` : null,
-    apiFetch,
+    internalFetch,
     { revalidateOnFocus: false, dedupingInterval: 60000 }
   )
 
@@ -212,7 +229,7 @@ export function RemediateTab({ id }: { id: string }) {
 
   const { data: candidateRouting } = useSWR<{ coordinates: [number, number][] }>(
     originLat && destLat ? `/api/routing?origin=${originLat},${originLng}&destination=${destLat},${destLng}&waypoints=${candidateWaypointsParam}` : null,
-    apiFetch,
+    internalFetch,
     { revalidateOnFocus: false, dedupingInterval: 60000 }
   )
 

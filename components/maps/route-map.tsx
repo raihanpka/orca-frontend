@@ -22,6 +22,8 @@ export type Point = {
   id?: string
   vehicleType?: string
   batchCount?: number
+  driverId?: string | null
+  shipmentIds?: string[]
 }
 
 export type HubMarker = {

@@ -156,6 +156,8 @@ export function RoomMap({
         id: primary.id,
         vehicleType: primary.vehicle_type,
         batchCount,
+        driverId: primary.driver_id,
+        shipmentIds: shipments.map((s) => s.id),
       }
     })
   }, [data, hubs, hubFilter, nowMs])
@@ -171,7 +173,12 @@ export function RoomMap({
     const custLng = selectedShipment.customer_lng ?? (hubLng + 0.015)
 
     // Locate driver marker interpolated or live position
-    const marker = points.find((p) => p.id === selectedShipment.id)
+    const marker = points.find(
+      (p) =>
+        p.id === selectedShipment.id ||
+        (selectedShipment.driver_id && p.driverId === selectedShipment.driver_id) ||
+        p.shipmentIds?.includes(selectedShipment.id)
+    )
     const driverLat = marker ? marker.coordinates[1] : hubLat
     const driverLng = marker ? marker.coordinates[0] : hubLng
 
