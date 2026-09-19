@@ -60,6 +60,7 @@ export function RoomMap({
   const selectWaybill = useWaybill((s) => s.selectWaybill)
   const close = useWaybill((s) => s.close)
   const selectedId = useWaybill((s) => s.selectedId)
+  const isDrawerOpen = useWaybill((s) => s.isDrawerOpen)
   const nowMs = useSyncExternalStore(subscribeToTime, getTimeSnapshot, getServerSnapshot)
 
   const { data } = useSWR<ActiveShipmentsResponse>(
@@ -372,7 +373,7 @@ export function RoomMap({
       />
 
       {/* Floating Active Driver Navigation HUD Card (Uber and Locus style) */}
-      {selectedShipment ? (
+      {selectedShipment && !isDrawerOpen ? (
         <div className="absolute bottom-3 left-3 right-3 sm:right-auto sm:max-w-md z-[1000] bg-card/95 backdrop-blur-md border border-border/90 rounded-xl p-3 shadow-xl transition-all duration-200">
           <div className="flex items-start justify-between gap-2 pb-2 border-b border-border/60">
             <div className="flex items-center gap-2 min-w-0">

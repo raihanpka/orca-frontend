@@ -14,35 +14,7 @@ import {
 import { renderToStaticMarkup } from "react-dom/server"
 
 import { cn } from "@/lib/utils"
-
-interface LeafletTooltipWithInternals {
-  _updatePosition?: () => void
-  _source?: {
-    _icon?: {
-      _leaflet_pos?: unknown
-    }
-  }
-}
-
-// Safeguard against Leaflet 1.9.4 race condition where Tooltip._updatePosition
-// accesses _leaflet_pos on a marker icon before position initialization or after unmount.
-if (typeof window !== "undefined" && L && L.Tooltip) {
-  const proto = L.Tooltip.prototype as unknown as LeafletTooltipWithInternals
-  const origUpdate = proto._updatePosition
-  if (typeof origUpdate === "function") {
-    proto._updatePosition = function (this: LeafletTooltipWithInternals) {
-      try {
-        const source = this._source
-        if (source && (!source._icon || !source._icon._leaflet_pos)) {
-          return
-        }
-        origUpdate.call(this)
-      } catch {
-        // Suppress race-condition during React unmount / rerender
-      }
-    }
-  }
-}
+import "@/lib/leaflet-guard"
 
 export type Point = {
   label: string

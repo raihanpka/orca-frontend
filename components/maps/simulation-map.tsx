@@ -7,34 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { Flag, MapPin, Navigation, Warehouse } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-
-interface LeafletTooltipWithInternals {
-  _updatePosition?: () => void
-  _source?: {
-    _icon?: {
-      _leaflet_pos?: unknown
-    }
-  }
-}
-
-// Safeguard against Leaflet Tooltip _updatePosition accessing undefined _leaflet_pos
-if (typeof window !== "undefined" && L && L.Tooltip) {
-  const proto = L.Tooltip.prototype as unknown as LeafletTooltipWithInternals
-  const origUpdate = proto._updatePosition
-  if (typeof origUpdate === "function") {
-    proto._updatePosition = function (this: LeafletTooltipWithInternals) {
-      try {
-        const source = this._source
-        if (source && (!source._icon || !source._icon._leaflet_pos)) {
-          return
-        }
-        origUpdate.call(this)
-      } catch {
-        // Suppress race condition
-      }
-    }
-  }
-}
+import "@/lib/leaflet-guard"
 
 export type SimulationRoutePoint = {
   label: string

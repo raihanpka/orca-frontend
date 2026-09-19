@@ -9,6 +9,7 @@ import {
   useMapEvents,
 } from "react-leaflet"
 import { cn } from "@/lib/utils"
+import "@/lib/leaflet-guard"
 
 function LocationPickerEvents({ onLocationPicked }: { onLocationPicked: (lat: number, lng: number) => void }) {
   const map = useMapEvents({

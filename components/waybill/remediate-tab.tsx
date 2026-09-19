@@ -15,13 +15,6 @@ import dynamic from "next/dynamic"
 
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { apiFetch, type ShipmentDetail } from "@/lib/api"
 import { formatHubName, toTitleCase } from "@/lib/utils"
 
@@ -152,7 +145,6 @@ export function RemediateTab({ id }: { id: string }) {
   const [selectedProfile, setSelectedProfile] = useState<string>("balanced")
   const [isSimulating, setIsSimulating] = useState(false)
   const [simulationProgress, setSimulationProgress] = useState(0)
-  const [isMapModalOpen, setIsMapModalOpen] = useState(false)
   const [jobId, setJobId] = useState<string | null>(null)
   const [approving, setApproving] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
@@ -559,7 +551,7 @@ export function RemediateTab({ id }: { id: string }) {
         </div>
       </div>
 
-      {/* Interactive Dry-Run Route Simulator Card */}
+      {/* Interactive Dry-Run Route Simulator Card with Embedded Map */}
       <div className="rounded-xl border bg-card p-4 shadow-xs space-y-3">
         <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 pb-2.5 border-b">
           <div className="flex items-center gap-2 min-w-0">
@@ -571,12 +563,52 @@ export function RemediateTab({ id }: { id: string }) {
           <div className="flex items-center gap-2 shrink-0">
             <Button
               size="sm"
-              className="h-7 text-xs gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground font-medium transition-all active:scale-95"
-              onClick={() => setIsMapModalOpen(true)}
+              variant={isSimulating ? "secondary" : "outline"}
+              className="h-7 text-xs gap-1.5 font-medium transition-all active:scale-95"
+              disabled={isSimulating}
+              onClick={runDryRunSimulation}
             >
-              <CompassIcon className="h-3.5 w-3.5" /> Map Simulator
+              <PlayIcon className={`h-3 w-3 ${isSimulating ? "animate-spin text-primary" : "fill-current"}`} />
+              {isSimulating ? "Simulating..." : "Play Transit Leg"}
             </Button>
           </div>
+        </div>
+
+        {/* Embedded Simulation Map */}
+        <div className="h-[270px] w-full rounded-lg overflow-hidden border border-border/70 relative">
+          <SimulationMap
+            baselinePath={activeBaselineCoords}
+            candidatePath={activeCandidateCoords}
+            points={mapWaypoints}
+            progressPct={simulationProgress}
+            profileColor={selectedProfile === "fastest" ? "var(--warning)" : selectedProfile === "eco_saver" ? "var(--success)" : "var(--primary)"}
+            className="h-full w-full"
+          />
+        </div>
+
+        {/* Route Visual Legend */}
+        <div className="flex items-center justify-between text-[11px] font-mono text-muted-foreground px-0.5">
+          <div className="flex items-center gap-3">
+            <span className="flex items-center gap-1.5">
+              <span className="h-0.5 w-3.5 border-b-2 border-dashed border-destructive inline-block" />
+              <span>Baseline Route</span>
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span
+                className="h-1 w-3.5 rounded-full inline-block"
+                style={{
+                  backgroundColor:
+                    selectedProfile === "fastest"
+                      ? "var(--warning)"
+                      : selectedProfile === "eco_saver"
+                      ? "var(--success)"
+                      : "var(--primary)",
+                }}
+              />
+              <span className="text-foreground font-medium">{activeProfile.title}</span>
+            </span>
+          </div>
+          <span className="text-[10px] text-muted-foreground">OSRM Geometry</span>
         </div>
 
         {/* Waypoints progression */}
@@ -705,83 +737,6 @@ export function RemediateTab({ id }: { id: string }) {
           </>
         )}
       </Button>
-
-      {/* Route Dry-Run Simulation Map Modal */}
-      <Dialog open={isMapModalOpen} onOpenChange={setIsMapModalOpen}>
-        <DialogContent className="sm:max-w-3xl max-w-[94vw] h-[82vh] flex flex-col p-4 gap-3">
-          <DialogHeader className="pr-8 pb-2 border-b">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <CompassIcon className="h-4 w-4 text-primary" />
-                <DialogTitle className="text-sm font-bold">Route Dry-Run Simulator & Pareto Map</DialogTitle>
-              </div>
-              <Badge variant="outline" className="font-mono text-[10px]">
-                {shipment?.external_id ?? id}
-              </Badge>
-            </div>
-            <DialogDescription className="text-xs text-muted-foreground">
-              Compare current baseline path against Pareto-optimal OSRM alternative corridors.
-            </DialogDescription>
-          </DialogHeader>
-
-          {/* Profile Selector in Modal */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-            {Object.values(profiles).map((p) => {
-              const isSelected = selectedProfile === p.id
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => setSelectedProfile(p.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors hover:scale-[1.02] active:scale-[0.98] ${
-                    isSelected
-                      ? "bg-primary text-primary-foreground border-primary"
-                      : "bg-background text-muted-foreground hover:bg-muted"
-                  }`}
-                >
-                  {p.title} ({p.timeMin}m • -{p.riskPct}%)
-                </button>
-              )
-            })}
-          </div>
-
-          {/* Simulation Map */}
-          <div className="flex-1 min-h-0 relative">
-            <SimulationMap
-              baselinePath={activeBaselineCoords}
-              candidatePath={activeCandidateCoords}
-              points={mapWaypoints}
-              progressPct={simulationProgress}
-              profileColor={selectedProfile === "fastest" ? "var(--warning)" : selectedProfile === "eco_saver" ? "var(--success)" : "var(--primary)"}
-              className="h-full w-full"
-            />
-          </div>
-
-          {/* Map Playback & KPIs Footer */}
-          <div className="flex items-center justify-between pt-2 border-t text-xs">
-            <div className="flex items-center gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-7 text-xs gap-1.5"
-                disabled={isSimulating}
-                onClick={runDryRunSimulation}
-              >
-                <PlayIcon className={`h-3 w-3 ${isSimulating ? "animate-spin" : "fill-current"}`} />
-                {isSimulating ? "Simulating..." : "Play Transit Leg"}
-              </Button>
-              <span className="text-[11px] text-muted-foreground font-mono">
-                {simulationProgress > 0 ? `${simulationProgress}% in transit` : "Ready"}
-              </span>
-            </div>
-            <div className="flex items-center gap-3 font-mono text-[11px]">
-              <span>ETA: <strong className="text-foreground">{activeProfile.timeMin} min</strong></span>
-              <span>Fuel: <strong className="text-foreground">Rp{activeProfile.fuelCostIdr.toLocaleString("id-ID")}</strong></span>
-              <span>CO2e: <strong className="text-success">{activeProfile.co2Kg} kg</strong></span>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
     </div>
   )
 }
