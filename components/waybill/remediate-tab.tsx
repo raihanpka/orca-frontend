@@ -158,7 +158,6 @@ export function RemediateTab({ id }: { id: string }) {
   const [approving, setApproving] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [dispatchProgress, setDispatchProgress] = useState(0)
-  const [dispatchStepText, setDispatchStepText] = useState("")
 
   const { data: shipment } = useSWR<ShipmentDetail>(
     `/shipments/${id}`,
@@ -178,6 +177,13 @@ export function RemediateTab({ id }: { id: string }) {
 
   const isJobActive = Boolean(jobId && (!job || (job.status !== "done" && job.status !== "failed")) && !submitError)
   const isDispatching = approving || isJobActive
+
+  const dispatchStepText = useMemo(() => {
+    if (!isDispatching) return ""
+    if (dispatchProgress < 40) return "Enqueuing Pareto candidate to NSGA-II solver..."
+    if (dispatchProgress < 80) return "Synthesizing OSRM turn-by-turn road geometry and GLEC v3.0 factors..."
+    return "Publishing reroute to live courier manifest..."
+  }, [isDispatching, dispatchProgress])
 
   const originName = shipment ? formatHubName(shipment.origin_hub_id) : "Warehouse Marunda"
   const destName = shipment ? toTitleCase(shipment.destination_zone) : "Kelapa Gading Delivery Zone"
@@ -346,8 +352,6 @@ export function RemediateTab({ id }: { id: string }) {
   // Handle job completion and notify operator with toast feedback.
   useEffect(() => {
     if (job?.status === "done") {
-      setDispatchProgress(100)
-      setDispatchStepText("Courier manifest updated and route committed.")
       toast.success(`Manifest updated: Courier assigned to ${activeProfile.title}`, {
         id: "remediation-dispatch",
         description: `Solved in ${job.optimization_time_ms ?? 142} ms via OSRM engine with guaranteed SLA.`,
@@ -369,7 +373,6 @@ export function RemediateTab({ id }: { id: string }) {
     setApproving(true)
     setSubmitError(null)
     setDispatchProgress(18)
-    setDispatchStepText("Enqueuing Pareto candidate to NSGA-II solver...")
     toast.loading(`Dispatching ${activeProfile.title} to fleet courier...`, { id: "remediation-dispatch" })
 
     try {
@@ -395,7 +398,6 @@ export function RemediateTab({ id }: { id: string }) {
       })
       setJobId(created.job_id)
       setDispatchProgress(55)
-      setDispatchStepText("Synthesizing OSRM turn-by-turn road geometry and GLEC v3.0 factors...")
       try {
         await apiFetch("/agent/interrupts", {
           method: "POST",
@@ -469,7 +471,6 @@ export function RemediateTab({ id }: { id: string }) {
               setJobId(null)
               setSimulationProgress(0)
               setDispatchProgress(0)
-              setDispatchStepText("")
             }}
           >
             <RefreshCwIcon className="mr-1.5 h-3.5 w-3.5" /> Re-run Alternative

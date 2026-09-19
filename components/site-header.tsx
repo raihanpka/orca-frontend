@@ -5,7 +5,6 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { RadioIcon, WarehouseIcon, Settings2Icon } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
 import { SettingsDialog } from "@/components/settings-dialog";
 import { NotificationCenter } from "@/components/notification-center";
 import { cn } from "@/lib/utils";

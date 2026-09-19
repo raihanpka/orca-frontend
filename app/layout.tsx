@@ -27,7 +27,7 @@ export default function RootLayout({
       } as React.CSSProperties}
       suppressHydrationWarning
     >
-      <body className="min-h-screen flex flex-col bg-background">
+      <body className="min-h-screen flex flex-col bg-background" suppressHydrationWarning>
         <TooltipProvider>
           <SiteHeader />
           <main className="flex flex-1 flex-col">{children}</main>
