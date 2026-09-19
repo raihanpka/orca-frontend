@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { SiteHeader } from "@/components/site-header";
 import { WaybillDrawer } from "@/components/waybill/drawer";
 import { FloatingCopilot } from "@/components/floating-copilot";
@@ -9,7 +9,23 @@ import { Toaster } from "sonner";
 
 export const metadata: Metadata = {
   title: "ORCA Dashboard | AI Open Innovation 2026",
-  description: "Optimized Route and Carbon Analytics",
+  description: "Optimized Route and Carbon Analytics. AI-powered logistics control tower.",
+  openGraph: {
+    title: "ORCA Dashboard",
+    description: "AI-powered logistics control tower for fleet management and carbon analytics.",
+    siteName: "ORCA",
+  },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false, // Prevents auto-zoom on iOS when tapping inputs
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "white" },
+    { media: "(prefers-color-scheme: dark)", color: "#09090b" },
+  ],
 };
 
 export default function RootLayout({
