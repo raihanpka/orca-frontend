@@ -1,81 +1,114 @@
-# ORCA Frontend: Deep Architecture & Codebase Analysis
+# ORCA Frontend: The Definitive Architecture & Codebase Deep Dive
 **AI Open Innovation Challenge 2026 - Final Stage Technical Reference**
 
-This document serves as an exhaustive technical deep dive into the `orca-frontend` repository. It is designed to provide complete visibility into the Control Tower's architecture, folder structures, mechanisms, and UX design decisions to prepare for the final presentation and Q&A sessions.
+This document is the exhaustive, definitive technical reference for the `orca-frontend` repository. It dissects every folder, configuration, UI/UX decision, networking mechanism, and state management pattern implemented for the Blibli Control Tower.
 
 ---
 
-## 1. High-Level Architecture & Paradigm
-The ORCA Frontend is built as a highly reactive, real-time **Control Tower**. It shifts logistics management from "monitoring lists" to "Management by Exception".
+## 1. Architectural Paradigm & Tech Stack
+The ORCA Frontend is a **Real-Time Control Tower** built on the paradigm of **Management by Exception**.
 
-### Core Tech Stack:
-1.  **Next.js 16 (App Router)**: Provides the React 19 foundation, utilizing Server Components for fast initial payloads and Client Components for the heavy interactive maps and AI Copilot.
-2.  **SWR (Stale-While-Revalidate)**: The core data synchronization engine. It handles polling, caching, and most importantly, Optimistic UI Mutations.
-3.  **Server-Sent Events (SSE)**: Enables a unidirectional, low-latency stream from the backend for live telemetry updates and AI token streaming without the overhead of WebSockets.
-4.  **Zustand**: Manages lightweight, cross-component global states (like the active selected waybill or AI Copilot toggle).
-5.  **Tailwind CSS 4 + shadcn/ui**: Ensures a highly consistent, accessible, and fast design system.
+### Core Stack
+*   **Framework:** Next.js 16 (App Router) powered by React 19. Utilizes Server Components for initial shell rendering and Client Components for geospatial mapping and AI reactivity.
+*   **Styling:** Tailwind CSS v4 alongside `shadcn/ui`. Class merging is handled via `clsx` and `tailwind-merge` in `lib/utils.ts`.
+*   **Data Fetching:** SWR (Stale-While-Revalidate) for intelligent polling, caching, and optimistic mutations.
+*   **State Management:** Zustand for lightweight, un-opinionated global state (preventing massive prop-drilling).
+*   **Mapping:** Leaflet & `react-leaflet`.
+*   **Tooling:** `pnpm` for package management, enforced strict ESLint (no `any` types), and Turbopack for fast builds.
 
----
-
-## 2. Directory Structure & Deep Dive
-
-### `/app` (The Routing & Layout Layer)
-*   *Purpose*: Follows Next.js 16 App Router conventions. Defines the pages and overarching layouts.
-*   *Key Files*:
-    *   `page.tsx`: The main Control Tower dashboard. It aggregates the Metrics, Map, and AI Copilot into a single cohesive view.
-    *   `layout.tsx`: The global shell, importing fonts (Inter/Geist) and configuring the root HTML.
-
-### `/components` (The Presentation & Logic Layer)
-This folder contains the bulk of the frontend application, separated by domain.
-
-#### `/components/maps` (Geospatial Visualization)
-*   *Purpose*: Handles Leaflet rendering (`react-leaflet`).
-*   *Key Files*:
-    *   `route-map.tsx`: The core mapping component. It renders custom SVG markers (vans, bikes) based on vehicle types, dynamically colors them based on SLA risk (Red, Amber, Emerald), and utilizes `Polyline` to draw exact OSRM road routes.
-    *   *UX Optimization*: Implements a dashed-line fallback while precise OSRM routing data is loading, ensuring the map feels responsive instantly upon interaction.
-
-#### `/components/waybill` (Logistics Domain UI)
-*   *Purpose*: Components specific to logistics entities (Shipments, Drivers).
-*   *Key Files*:
-    *   `room-map.tsx`: The intelligent wrapper around `route-map.tsx`. **Crucial Mechanism**: It implements a background pre-fetcher. It calculates the OSRM route URLs for the top active shipments and fetches them silently. When a dispatcher clicks a courier on the map, the route renders *instantaneously* from the browser cache, eliminating network lag.
-    *   `metrics.tsx`: Renders the high-level KPI cards (e.g., "Active Shipments", "Avoided SLA Penalties"). Designed for immediate executive visibility (ROI).
-    *   `waybill-list.tsx`: The list view of active shipments, sorted automatically by SLA risk (Management by Exception).
-
-#### `/components/floating-copilot.tsx` (The AI Interface)
-*   *Purpose*: The conversational interface for the Deep Agents AI.
-*   *Mechanism*: It doesn't just display text. It parses a custom JSON stream from the backend to render:
-    *   Markdown text.
-    *   **"Thinking" Indicators**: Showing the AI's thought process.
-    *   **Tool Call Cards**: Visually indicating when the AI is querying the database or checking weather.
-    *   **Quick Action Buttons**: For Human-in-the-Loop (HITL) resolution (e.g., "Approve Reroute").
-
-### `/hooks` (The State & Data Layer)
-*   *Purpose*: Encapsulates complex React logic and data fetching.
-*   *Key Files*:
-    *   `use-live-stream.ts`: **The most critical performance hook.** It opens an SSE connection to `/api/events/stream`. When a telemetry event arrives (e.g., a courier moves, or a delay prediction worsens), it intercepts the event and performs an *Optimistic SWR Cache Mutation* (`mutate(key, data, {revalidate: false})`). This instantly updates the UI (moving markers, changing colors to red) *without* waiting for the next 15-second polling cycle or making a new HTTP request.
-
-### `/store` (The Global State Layer)
-*   *Purpose*: Zustand stores for decoupled component communication.
-*   *Key Files*:
-    *   `useWaybill.ts`: Manages the currently selected shipment ID, allowing the Map and the Sidebar List to remain perfectly synced without complex prop-drilling.
-
-### `/lib` (The Utility Layer)
-*   *Purpose*: Helper functions and configurations.
-*   *Key Files*:
-    *   `utils.ts`: Contains the `cn` utility for merging Tailwind classes cleanly.
-    *   `leaflet-guard.ts`: Fixes Leaflet's SSR (Server-Side Rendering) issues in Next.js.
+```mermaid
+flowchart TD
+    Backend[ORCA Core Backend] -->|REST Polling (15s)| SWR[(SWR Global Cache)]
+    Backend -->|SSE Stream (Instant)| Hook[hooks/use-live-stream.ts]
+    
+    Hook -->|Optimistic Cache Mutation| SWR
+    
+    SWR --> UI_Metrics[Dashboard Metrics / KPI]
+    SWR --> UI_Map[Leaflet Maps]
+    SWR --> UI_List[Sidebar Shipment List]
+    
+    UI_Map -->|Set Active ID| Zustand[(Zustand Stores)]
+    Zustand --> UI_Sidebar[Waybill Detail Drawer]
+    Zustand --> Copilot[Floating AI Copilot]
+    
+    classDef state fill:#f9f,stroke:#333,stroke-width:2px;
+    class SWR,Zustand state;
+```
 
 ---
 
-## 3. Core UX & Design Decisions
+## 2. Exhaustive Directory Breakdown
 
-### A. Management by Exception
-The UI is specifically designed to prevent dispatcher fatigue. If a hub has 10,000 packages, the dispatcher shouldn't see 10,000 dots. They only see the active vehicles, and the UI visually elevates (via red/amber colors) only the tours that are at risk of breaching SLA.
+### 2.1 Configuration & Tooling (Root)
+*   `.env.local`: Manages environment variables.
+    *   `NEXT_PUBLIC_API_BASE`: Points to the ORCA Core gateway.
+    *   `NEXT_PUBLIC_API_TOKEN`: Authenticates all outgoing requests.
+    *   `NEXT_PUBLIC_POLL_INTERVAL_MS`: Controls SWR's background polling cadence (defaults to 15,000ms).
+*   `eslint.config.js`: Enforces strict TypeScript rules, ensuring zero `any` types and maintaining codebase health.
 
-### B. Optimistic UI & Zero-Latency Perception
-To make a web app feel like a native desktop application, we hide network latency.
-1.  **Map Pre-fetching**: OSRM routes are prefetched in the background.
-2.  **SSE Cache Mutations**: When a driver hits traffic, the backend sends a tiny SSE ping. The frontend locally updates the SWR cache, and the map marker turns red instantly. No loading spinners are ever shown for live updates.
+### 2.2 `/app` (Routing & Layout)
+*   **`layout.tsx`**: The root HTML shell. Configures fonts (Inter/Geist) and sets up the root layout for the dashboard.
+*   **`page.tsx`**: The main Control Tower aggregator. It imports the Metrics row, the interactive Map, the Sidebar List, and the AI Copilot, arranging them in a responsive CSS Grid.
 
-### C. Human-in-the-Loop (HITL) Integration
-The AI Copilot is intentionally designed as a drawer/overlay rather than an autonomous bot. When the AI recommends switching a delivery to a "Balanced Pareto" route to save fuel, it renders a card with an "Approve" button. This enforces human accountability before any state is mutated in the backend, aligning perfectly with enterprise risk management requirements.
+### 2.3 `/components/waybill` (Logistics Domain UI)
+*   **`metrics.tsx`**: Renders executive KPI cards. Notably highlights **"Avoided SLA Penalties"**, translating AI interventions into direct financial ROI for business stakeholders.
+*   **`waybill-list.tsx`**: Displays active shipments. Implements **Management by Exception** by aggressively sorting shipments so that High-Risk SLAs (Red) always appear at the absolute top of the queue.
+*   **`room-map.tsx` (Intelligent Pre-fetching UX)**:
+    This is one of the frontend's most significant UX innovations, eliminating the 1-2 second network lag when clicking a courier on a map to see their precise road route.
+
+    ```mermaid
+    sequenceDiagram
+        participant Browser
+        participant UI as RoomMap
+        participant API as Next.js API / Backend
+        
+        Browser->>UI: Render active high-risk couriers
+        Note over UI,API: Silent Background Process (useEffect)
+        UI->>UI: Calculate Origin & Destination
+        UI->>API: fetch(routeURL) [Pre-fetch]
+        API-->>Browser: Save OSRM Polyline to Browser HTTP Cache
+        
+        Note over Browser,UI: User Clicks Courier Marker
+        UI->>Browser: useSWR(routeURL)
+        Browser-->>UI: INSTANT return from cache
+        UI->>UI: Draw precise road path smoothly
+    ```
+
+### 2.4 `/components/maps` (Geospatial Visualization)
+*   **`route-map.tsx`**: The core `react-leaflet` renderer.
+    *   Translates vehicle types into custom SVG icons (Vans, Bikes).
+    *   Colors markers based on SLA risk (Emerald, Amber, Red).
+    *   **Dashed-Line Fallback**: If OSRM routing data is completely missing or the network is offline, it falls back to a dashed-line placeholder. This maintains visual feedback (preventing the UI from feeling frozen) while background retries occur.
+
+### 2.5 `/components/floating-copilot.tsx` (AI Agent UI)
+Connects to the backend LangChain agent via SSE. It parses the custom JSON event stream to render rich, interactive blocks:
+1.  **"Thinking" State**: Animated indicators of LLM processing.
+2.  **Tool Call Cards**: Visual blocks proving the AI is reading the actual TimescaleDB or checking weather APIs, fostering user trust.
+3.  **Human-in-the-Loop (HITL)**: Renders Quick Action buttons (e.g., "Approve Reroute"). Clicking it resolves the backend interrupt, granting final authority to the human dispatcher.
+
+### 2.6 `/hooks` & `/lib` (Data & Networking)
+*   **`/lib/api.ts`**: The centralized API client. It intercepts all SWR fetches to automatically inject the `NEXT_PUBLIC_API_TOKEN`. It provides a centralized place to handle 401 Unauthorized or 429 Rate Limiting global errors.
+*   **`/lib/leaflet-guard.ts`**: A crucial Next.js SSR hack. Prevents `window is not defined` crashes by ensuring Leaflet is dynamically imported only on the client side.
+*   **`use-live-stream.ts` (Zero-Latency Perception)**:
+    This hook powers the map's instantaneous updates without hammering the backend with HTTP requests or heavy WebSockets.
+
+    ```mermaid
+    flowchart LR
+        Backend -->|SSE: prediction.updated| Hook[use-live-stream]
+        Hook -->|mutate(key, data, revalidate: false)| SWR[SWR Local Cache]
+        SWR -->|React Re-render| MapMarker[Marker turns Red Instantly]
+    ```
+    When an SLA risk worsens due to traffic, the SSE ping bypasses the standard 15-second SWR polling cycle. The hook intercepts the payload and mutates the SWR local memory directly, causing the map marker to change color immediately.
+
+### 2.7 `/store` (Global State Management)
+Utilizes Zustand with a strict "One Concern per Store" philosophy to prevent unnecessary React re-renders.
+*   **`useWaybill.ts`**: Manages the globally selected `waybillId`. Allows the Map marker clicks and Sidebar list clicks to remain perfectly synced without massive prop-drilling through `page.tsx`.
+*   **`useCopilot.ts`**: Manages the open/closed state of the Floating Copilot and stores the conversational message history locally.
+
+---
+
+## 3. Handling Edge Cases & Resiliency
+The frontend guarantees a resilient UX under adverse network conditions:
+*   **Loading State**: Elegant Skeleton rows block layout shifts (Cumulative Layout Shift prevention).
+*   **Empty State**: Clear empty states ("No active shipments found") rather than rendering broken, zero-height tables.
+*   **Network Failure & Retries**: If the SWR polling API fails, SWR automatically utilizes `keepPreviousData: true` so the screen never blanks out. It applies **exponential backoff retries** in the background, prompting the user with a subtle non-blocking notification if the outage persists.
