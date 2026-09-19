@@ -60,7 +60,7 @@ const ShipmentRow = memo(function ShipmentRow({ shipment }: { shipment: Shipment
         <div className="font-mono text-xs font-semibold">{shipment.external_id ?? shipment.id.slice(0, 8)}</div>
         <div className="text-[11px] text-muted-foreground">{shipment.package_weight_display ?? "1.2 kg"}</div>
       </TableCell>
-      <TableCell className="space-y-0.5">
+      <TableCell className="space-y-0.5 hidden md:table-cell">
         <div className="flex items-center gap-1.5 text-xs font-medium">
           <span>{partnerAndDriver}</span>
           <span className="inline-flex items-center rounded border border-primary/20 bg-primary/5 px-1 py-0 text-[9px] font-semibold uppercase tracking-wider text-primary">
@@ -74,7 +74,7 @@ const ShipmentRow = memo(function ShipmentRow({ shipment }: { shipment: Shipment
         </div>
         <div className="text-[11px] text-muted-foreground">{vehicleDesc}</div>
       </TableCell>
-      <TableCell className="space-y-0.5">
+      <TableCell className="space-y-0.5 hidden lg:table-cell">
         <div className="text-xs font-medium">
           {routeFormatted}
         </div>
@@ -83,7 +83,7 @@ const ShipmentRow = memo(function ShipmentRow({ shipment }: { shipment: Shipment
         </div>
       </TableCell>
       <TableCell><RiskBadge score={shipment.sla_risk_score} /></TableCell>
-      <TableCell className="font-medium text-xs text-muted-foreground">{formatStatus(shipment.status)}</TableCell>
+      <TableCell className="font-medium text-xs text-muted-foreground hidden sm:table-cell">{formatStatus(shipment.status)}</TableCell>
       <TableCell className="text-right pr-4">
         <Button
           size="xs"
@@ -280,15 +280,15 @@ export function RiskQueue({
           )}
         </div>
       ) : (
-        <div className="rounded-lg border bg-card">
+        <div className="rounded-lg border bg-card overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/40 text-xs">
                 <TableHead className="pl-4 font-bold text-foreground">Package / AWB</TableHead>
-                <TableHead className="font-bold text-foreground">Courier & Vehicle</TableHead>
-                <TableHead className="font-bold text-foreground">Route & Schedule</TableHead>
+                <TableHead className="font-bold text-foreground hidden md:table-cell">Courier & Vehicle</TableHead>
+                <TableHead className="font-bold text-foreground hidden lg:table-cell">Route & Schedule</TableHead>
                 <TableHead className="font-bold text-foreground">Risk</TableHead>
-                <TableHead className="font-bold text-foreground">Status</TableHead>
+                <TableHead className="font-bold text-foreground hidden sm:table-cell">Status</TableHead>
                 <TableHead className="text-right pr-4 font-bold text-foreground">Action</TableHead>
               </TableRow>
             </TableHeader>
