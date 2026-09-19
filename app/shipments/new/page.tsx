@@ -1,11 +1,12 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ArrowLeftIcon, MapPinIcon, TruckIcon, CalendarIcon, PackageIcon, AlertCircleIcon, Loader2Icon, CheckCircle2Icon } from "lucide-react"
 import useSWR from "swr"
 
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -14,7 +15,6 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import dynamic from "next/dynamic"
 const LocationPickerMap = dynamic(() => import("@/components/maps/location-picker-map").then(mod => mod.LocationPickerMap), { ssr: false, loading: () => <div className="h-[300px] w-full bg-muted animate-pulse rounded-lg" /> })
 import { apiFetch } from "@/lib/api"
-import { useWaybill } from "@/store/waybill"
 
 function toTitleCase(str: string) {
   return str.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
@@ -36,7 +36,6 @@ const FALLBACK_HUBS = [
 
 export default function NewShipmentPage() {
   const router = useRouter()
-  const openDrawer = useWaybill((s) => s.open)
   const [loading, setLoading] = useState(false)
   const [success, setSuccess] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -104,9 +103,8 @@ export default function NewShipmentPage() {
 
       setSuccess(true)
       setTimeout(() => {
-        router.push("/")
-        openDrawer(shipmentId)
-      }, 1200)
+        router.push(`/?waybill=${encodeURIComponent(shipmentId)}`)
+      }, 800)
 
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Submit failed")
@@ -119,10 +117,10 @@ export default function NewShipmentPage() {
     <div className="flex-1 space-y-4 p-8 pt-6 max-w-5xl mx-auto">
       <div className="flex items-center justify-between space-y-2">
         <h2 className="text-3xl font-bold tracking-tight">Manual Entry: Add Shipment</h2>
-        <Button variant="outline" onClick={() => router.push("/")}>
+        <Link href="/" className={buttonVariants({ variant: "outline" })}>
           <ArrowLeftIcon className="mr-2 h-4 w-4" />
           Back to Dashboard
-        </Button>
+        </Link>
       </div>
 
       <p className="text-muted-foreground">
@@ -230,7 +228,9 @@ export default function NewShipmentPage() {
             </div>
           </CardContent>
           <CardFooter className="flex justify-end gap-4 border-t p-6 mt-8 bg-slate-50/50">
-            <Button variant="ghost" type="button" onClick={() => router.push("/")} disabled={loading}>Cancel</Button>
+            <Link href="/" className={buttonVariants({ variant: "ghost" })}>
+              Cancel
+            </Link>
             <Button type="submit" disabled={loading} className="bg-blue-600 hover:bg-blue-700">
               {loading ? <Loader2Icon className="w-4 h-4 mr-2 animate-spin" /> : <CheckCircle2Icon className="w-4 h-4 mr-2" />}
               Save & Calculate AI Metrics
