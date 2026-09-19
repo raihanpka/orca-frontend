@@ -110,9 +110,9 @@ export function RoomMap({
 
     return Array.from(driverMap.entries()).map(([, shipments], driverIdx) => {
       // Sort shipments by highest SLA risk first
-      const sorted = [...shipments].sort((a, b) => (b.sla_risk_score ?? 0) - (a.sla_risk_score ?? 0))
+      const sorted = [...shipments].sort((a, b) => (((b.delay_probability ?? 0) * 100) || (b.sla_risk_score ?? 0)) - (((a.delay_probability ?? 0) * 100) || (a.sla_risk_score ?? 0)))
       const primary = sorted[0]
-      const highestRisk = primary.sla_risk_score ?? 0
+      const highestRisk = ((primary.delay_probability ?? 0) * 100) || (primary.sla_risk_score ?? 0)
       const batchCount = Math.max(shipments.length, primary.courier_batch_size ?? shipments.length)
 
       const hub = hubById.get(primary.origin_hub_id)
@@ -434,9 +434,9 @@ export function RoomMap({
             <div className="flex items-center gap-1.5">
               <span
                 className={`h-2 w-2 rounded-full ${
-                  (selectedShipment.sla_risk_score ?? 0) >= 70
+                  (((selectedShipment.delay_probability ?? 0) * 100) || (selectedShipment.sla_risk_score ?? 0)) >= 70
                     ? "bg-red-500"
-                    : (selectedShipment.sla_risk_score ?? 0) >= 35
+                    : (((selectedShipment.delay_probability ?? 0) * 100) || (selectedShipment.sla_risk_score ?? 0)) >= 35
                     ? "bg-amber-500"
                     : "bg-emerald-500"
                 }`}
@@ -445,14 +445,14 @@ export function RoomMap({
                 SLA Risk:{" "}
                 <strong
                   className={
-                    (selectedShipment.sla_risk_score ?? 0) >= 70
+                    (((selectedShipment.delay_probability ?? 0) * 100) || (selectedShipment.sla_risk_score ?? 0)) >= 70
                       ? "text-red-600 dark:text-red-400"
-                      : (selectedShipment.sla_risk_score ?? 0) >= 35
+                      : (((selectedShipment.delay_probability ?? 0) * 100) || (selectedShipment.sla_risk_score ?? 0)) >= 35
                       ? "text-amber-600 dark:text-amber-400"
                       : "text-emerald-600 dark:text-emerald-400"
                   }
                 >
-                  {selectedShipment.sla_risk_score ? `${selectedShipment.sla_risk_score.toFixed(0)}%` : "Normal"}
+                  {(((selectedShipment.delay_probability ?? 0) * 100) || selectedShipment.sla_risk_score) ? `${(((selectedShipment.delay_probability ?? 0) * 100) || (selectedShipment.sla_risk_score ?? 0)).toFixed(0)}%` : "Normal"}
                 </strong>
               </span>
             </div>
