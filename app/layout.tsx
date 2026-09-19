@@ -1,8 +1,4 @@
 import type { Metadata, Viewport } from "next";
-<<<<<<< HEAD
-import { AppSidebar } from "@/components/app-sidebar";
-=======
->>>>>>> af808b6a12df7b15a8a28e9b8ab49edd8e35c3f8
 import { SiteHeader } from "@/components/site-header";
 import { WaybillDrawer } from "@/components/waybill/drawer";
 import { FloatingCopilot } from "@/components/floating-copilot";
@@ -15,7 +11,6 @@ import { Toaster } from "sonner";
 const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://useorca.vercel.app";
 
 export const metadata: Metadata = {
-<<<<<<< HEAD
   metadataBase: new URL(appUrl),
   title: {
     default: "ORCA — AI-Powered Carbon-Aware Logistics Intelligence | AI Open Innovation Challenge",
@@ -98,30 +93,15 @@ export const metadata: Metadata = {
     ],
   },
   manifest: "/manifest.webmanifest",
-=======
-  title: "ORCA Dashboard | AI Open Innovation 2026",
-  description: "Optimized Route and Carbon Analytics. AI-powered logistics control tower.",
-  openGraph: {
-    title: "ORCA Dashboard",
-    description: "AI-powered logistics control tower for fleet management and carbon analytics.",
-    siteName: "ORCA",
-  },
->>>>>>> af808b6a12df7b15a8a28e9b8ab49edd8e35c3f8
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
-<<<<<<< HEAD
-  userScalable: false,
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-=======
   userScalable: false, // Prevents auto-zoom on iOS when tapping inputs
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "white" },
->>>>>>> af808b6a12df7b15a8a28e9b8ab49edd8e35c3f8
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
     { media: "(prefers-color-scheme: dark)", color: "#09090b" },
   ],
 };
@@ -143,12 +123,9 @@ export default function RootLayout({
       }
       suppressHydrationWarning
     >
-<<<<<<< HEAD
       <head>
         <JsonLd />
       </head>
-=======
->>>>>>> af808b6a12df7b15a8a28e9b8ab49edd8e35c3f8
       <body className="min-h-screen flex flex-col bg-background" suppressHydrationWarning>
         <TooltipProvider>
           <SiteHeader />
