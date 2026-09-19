@@ -158,7 +158,7 @@ export function RiskTab({ id }: { id: string }) {
         </div>
 
         {/* Prediction Metrics Telemetry Grid */}
-        <div className="grid grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <div className="rounded-lg border border-border/60 bg-muted/30 p-2.5 text-center">
             <span className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider block">
               Delay Probability

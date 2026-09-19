@@ -240,7 +240,7 @@ export function CustodyTab({ id }: { id: string }) {
         </p>
 
         {/* Dynamic Echelon Breadcrumbs */}
-        <div className="mt-3 grid grid-cols-4 gap-1 text-center text-[10px] font-medium">
+        <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-1 text-center text-[10px] font-medium">
           {[
             { stage: 1, label: "Supplier", role: "First-Mile", icon: getLegIcon(1, "FIRST_MILE", shipment?.vehicle_type) },
             { stage: 2, label: "Warehouse", role: "Sortation", icon: WarehouseIcon },

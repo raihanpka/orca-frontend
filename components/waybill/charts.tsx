@@ -106,7 +106,7 @@ export function SituationCharts() {
               No active shipment data to plot
             </div>
           ) : (
-            <div className="flex items-center gap-4">
+            <div className="flex flex-col sm:flex-row items-center gap-4">
               <div className="h-[180px] w-[180px] shrink-0 flex items-center justify-center">
                 <PieChart width={180} height={180}>
                   <Tooltip
@@ -177,7 +177,7 @@ export function SituationCharts() {
               No carbon telemetry data yet
             </div>
           ) : (
-            <div className="flex items-center gap-4">
+            <div className="flex flex-col sm:flex-row items-center gap-4">
               <div className="h-[180px] w-[180px] shrink-0 flex items-center justify-center">
                 <PieChart width={180} height={180}>
                   <Tooltip

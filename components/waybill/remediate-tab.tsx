@@ -416,7 +416,7 @@ export function RemediateTab({ id }: { id: string }) {
         </div>
 
         {/* Tradeoff Impact Metrics Recap */}
-        <div className="grid grid-cols-3 gap-2 text-center font-mono text-[11px]">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-center font-mono text-[11px]">
           <div className="rounded-lg bg-muted/40 p-2 border">
             <span className="text-[10px] text-muted-foreground block font-sans">Profile</span>
             <strong className="text-foreground">{activeProfile.title}</strong>
@@ -526,7 +526,7 @@ export function RemediateTab({ id }: { id: string }) {
                   </Badge>
                 </div>
 
-                <div className="mt-2.5 grid grid-cols-4 gap-1 text-center font-mono text-[11px]">
+                <div className="mt-2.5 grid grid-cols-2 sm:grid-cols-4 gap-1 text-center font-mono text-[11px]">
                   <div className="rounded bg-background p-1 border">
                     <span className="text-[9px] text-muted-foreground block">Travel Time</span>
                     <strong className="text-foreground">{p.timeMin}m</strong>

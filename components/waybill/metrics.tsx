@@ -241,7 +241,7 @@ export function MetricStrip() {
               <span className="font-semibold text-foreground block">
                 Contractual SLA Breach Tiers (Indonesian Logistics Benchmark)
               </span>
-              <div className="rounded-lg border overflow-hidden">
+              <div className="rounded-lg border overflow-x-auto overflow-y-hidden">
                 <table className="w-full text-left text-[11px]">
                   <thead className="bg-muted/60 border-b">
                     <tr>

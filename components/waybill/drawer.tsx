@@ -7,7 +7,9 @@ import { MapPinIcon, TruckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-re
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useIsMobile } from "@/hooks/use-mobile"
 import { apiFetch, type ShipmentDetail } from "@/lib/api"
 import { useWaybill } from "@/store/waybill"
 import { CustodyTab } from "./custody-tab"
@@ -22,21 +24,52 @@ export function WaybillDrawer() {
   const close = useWaybill((s) => s.close)
   const [tab, setTab] = useState("custody")
 
+  const isMobile = useIsMobile()
+
+  const HeaderContent = (
+    <>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          {isMobile ? (
+            <DialogTitle className="font-mono text-sm tracking-tight font-bold">{selectedId ?? ""}</DialogTitle>
+          ) : (
+            <SheetTitle className="font-mono text-sm tracking-tight font-bold">{selectedId ?? ""}</SheetTitle>
+          )}
+          <Badge variant="outline" className="font-mono text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+            ORCA TELEMETRY
+          </Badge>
+        </div>
+      </div>
+      {isMobile ? (
+        <DialogDescription className="text-xs text-muted-foreground">
+          Multi-hop chain of custody, LightGBM v3.0 Isotonic diagnostics, and Pareto reroute.
+        </DialogDescription>
+      ) : (
+        <SheetDescription className="text-xs text-muted-foreground">
+          Multi-hop chain of custody, LightGBM v3.0 Isotonic diagnostics, and Pareto reroute.
+        </SheetDescription>
+      )}
+    </>
+  )
+
+  if (isMobile) {
+    return (
+      <Dialog open={isDrawerOpen && selectedId !== null} onOpenChange={(isOpen) => { if (!isOpen) close() }}>
+        <DialogContent className="w-[95vw] max-w-[96vw] p-0 gap-0 shadow-2xl flex flex-col h-[90dvh] overflow-hidden rounded-2xl">
+          <DialogHeader className="p-3.5 pr-14 border-b bg-card/70 shrink-0 text-left">
+            {HeaderContent}
+          </DialogHeader>
+          {selectedId !== null ? <DrawerBody id={selectedId} tab={tab} onTab={setTab} onClose={close} /> : null}
+        </DialogContent>
+      </Dialog>
+    )
+  }
+
   return (
     <Sheet open={isDrawerOpen && selectedId !== null} onOpenChange={(isOpen) => { if (!isOpen) close() }}>
       <SheetContent side="right" className="w-full sm:w-[780px] md:w-[840px] lg:w-[920px] max-w-[96vw] p-0 gap-0 border-l border-border/80 shadow-2xl flex flex-col h-full overflow-hidden">
-        <SheetHeader className="p-3.5 pr-14 border-b bg-card/70 shrink-0">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <SheetTitle className="font-mono text-sm tracking-tight font-bold">{selectedId ?? ""}</SheetTitle>
-              <Badge variant="outline" className="font-mono text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
-                ORCA TELEMETRY
-              </Badge>
-            </div>
-          </div>
-          <SheetDescription className="text-xs text-muted-foreground">
-            Multi-hop chain of custody, LightGBM v3.0 Isotonic diagnostics, and Pareto reroute.
-          </SheetDescription>
+        <SheetHeader className="p-3.5 pr-14 border-b bg-card/70 shrink-0 text-left">
+          {HeaderContent}
         </SheetHeader>
         {selectedId !== null ? <DrawerBody id={selectedId} tab={tab} onTab={setTab} onClose={close} /> : null}
       </SheetContent>
@@ -148,7 +181,7 @@ function DrawerBody({
         {/* Courier & Assigned Route Strip */}
         {courierIdentity || header?.route_summary ? (
           <div className="pt-2 border-t text-xs space-y-2">
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div>
                 <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Courier & Vehicle</span>
                 <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
