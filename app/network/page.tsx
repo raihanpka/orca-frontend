@@ -169,7 +169,7 @@ export default function NetworkPage() {
       </div>
 
       {/* KPI Intelligence Ribbon */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <Card className="p-3.5 shadow-xs">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-medium">On-Time SLA Adherence</span>
@@ -263,8 +263,9 @@ function HubTable() {
         </div>
       </CardHeader>
       <CardContent className="p-0">
-        <Table>
-          <TableHeader>
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
             <TableRow className="bg-muted/40 text-xs">
               <TableHead className="pl-4 font-bold text-foreground">Facility Node</TableHead>
               <TableHead className="text-right font-bold text-foreground">Inbound Load</TableHead>
@@ -304,6 +305,7 @@ function HubTable() {
             })}
           </TableBody>
         </Table>
+        </div>
       </CardContent>
     </Card>
   )
@@ -326,8 +328,9 @@ function CarrierFleetAllocation() {
         </div>
       </CardHeader>
       <CardContent className="p-0">
-        <Table>
-          <TableHeader>
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
             <TableRow className="bg-muted/40 text-xs">
               <TableHead className="pl-4 font-bold text-foreground">Carrier Partner</TableHead>
               <TableHead className="text-center font-bold text-foreground">Share</TableHead>
@@ -359,6 +362,7 @@ function CarrierFleetAllocation() {
             ))}
           </TableBody>
         </Table>
+        </div>
       </CardContent>
     </Card>
   )
@@ -486,7 +490,7 @@ function CarbonBlock() {
         </div>
       </CardHeader>
       <CardContent>
-        <div className="mt-2 mb-4 grid grid-cols-3 gap-2 rounded-xl bg-muted/40 p-3 text-center">
+        <div className="mt-2 mb-4 grid grid-cols-1 sm:grid-cols-3 gap-2 rounded-xl bg-muted/40 p-3 text-center">
           <div>
             <span className="text-[10px] text-muted-foreground uppercase font-medium">Period Total Emission</span>
             <p className="text-base font-bold font-mono text-foreground mt-0.5">
@@ -579,8 +583,8 @@ function CarbonBlock() {
               <span className="font-semibold text-foreground block">
                 Official GLEC Default Emission Factors (Jabodetabek Fleet Benchmark)
               </span>
-              <div className="rounded-lg border overflow-hidden">
-                <table className="w-full text-left text-[11px]">
+              <div className="rounded-lg border overflow-x-auto">
+                <table className="w-full text-left text-[11px] whitespace-nowrap">
                   <thead className="bg-muted/60 border-b">
                     <tr>
                       <th className="p-2 font-semibold">Fleet Vehicle Type</th>
