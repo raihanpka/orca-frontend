@@ -35,6 +35,7 @@ export type ChatMsg = {
   subagents?: Subagent[]
   quickActions?: QuickAction[]
   waLink?: string
+  status?: string
 }
 
 export const INITIAL_COPILOT_MESSAGE: ChatMsg = {
@@ -44,11 +45,19 @@ export const INITIAL_COPILOT_MESSAGE: ChatMsg = {
 }
 
 type CopilotState = {
+  sessionId: string
   messages: ChatMsg[]
   addMessage: (msg: ChatMsg) => void
   patchLastMessage: (patch: Partial<ChatMsg>) => void
   removeLastMessage: () => void
   resetMessages: () => void
+}
+
+function generateSessionId() {
+  if (typeof crypto !== "undefined" && crypto.randomUUID) {
+    return crypto.randomUUID()
+  }
+  return "session_" + Math.random().toString(36).substring(2, 15)
 }
 
 let persistTimeout: ReturnType<typeof setTimeout> | null = null
@@ -78,6 +87,7 @@ const debouncedStorage = {
 export const useCopilotStore = create<CopilotState>()(
   persist(
     (set) => ({
+      sessionId: generateSessionId(),
       messages: [INITIAL_COPILOT_MESSAGE],
       addMessage: (msg) =>
         set((state) => ({
@@ -97,6 +107,7 @@ export const useCopilotStore = create<CopilotState>()(
         })),
       resetMessages: () =>
         set({
+          sessionId: generateSessionId(),
           messages: [
             {
               ...INITIAL_COPILOT_MESSAGE,

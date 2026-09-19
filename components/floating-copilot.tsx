@@ -365,13 +365,26 @@ export function FloatingCopilot() {
     addMessage({ role: "agent", text: "", timestamp: nowStr })
 
     try {
+      const sessionId = useCopilotStore.getState().sessionId
       const response = await fetch(`${API_BASE}/agent/ask/stream`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-API-Token": API_TOKEN },
-        body: JSON.stringify({ message: text, waybill_id: selectedWaybillId || undefined, history }),
+        body: JSON.stringify({ message: text, waybill_id: selectedWaybillId || undefined, history, session_id: sessionId }),
       })
 
       if (!response.ok || !response.body) {
+        if (response.status === 429) {
+          let errorMsg = "AI request quota reached or query in progress. Please wait a moment."
+          try {
+            const errJson = await response.json()
+            if (errJson?.error) {
+              errorMsg = typeof errJson.error === "string" ? errJson.error : errJson.error.message || errorMsg
+            }
+          } catch {
+            // body parse fallback
+          }
+          throw new Error(errorMsg)
+        }
         throw new Error(`API request failed: ${response.status}`)
       }
       const reader = response.body.getReader()
@@ -402,7 +415,10 @@ export function FloatingCopilot() {
             }
           } else if (evt.event === "token") {
             streamedText += JSON.parse(evt.data).text
-            patchLastMessage({ text: streamedText })
+            patchLastMessage({ text: streamedText, status: undefined })
+          } else if (evt.event === "status") {
+            const statusText = JSON.parse(evt.data).text
+            patchLastMessage({ status: statusText })
           }
         }
       }
@@ -594,11 +610,16 @@ export function FloatingCopilot() {
                         <FormattedText text={msg.text} onWaybillClick={openWaybill} />
                       )
                     ) : (
-                      <span className="flex gap-1.5 py-1.5 items-center">
-                        <span className="h-2 w-2 rounded-full bg-primary/70 animate-bounce" />
-                        <span className="h-2 w-2 rounded-full bg-primary/70 animate-bounce [animation-delay:0.15s]" />
-                        <span className="h-2 w-2 rounded-full bg-primary/70 animate-bounce [animation-delay:0.3s]" />
-                      </span>
+                      <div className="flex flex-col gap-2 py-1">
+                        <span className="flex gap-1.5 items-center">
+                          <span className="h-2 w-2 rounded-full bg-primary/70 animate-bounce" />
+                          <span className="h-2 w-2 rounded-full bg-primary/70 animate-bounce [animation-delay:0.15s]" />
+                          <span className="h-2 w-2 rounded-full bg-primary/70 animate-bounce [animation-delay:0.3s]" />
+                        </span>
+                        {msg.status && (
+                          <span className="text-xs text-primary/80 font-mono animate-pulse">{msg.status}</span>
+                        )}
+                      </div>
                     )}
 
                     {/* WhatsApp courier link */}
