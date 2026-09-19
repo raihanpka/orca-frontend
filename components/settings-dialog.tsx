@@ -15,20 +15,8 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { apiFetch } from "@/lib/api"
+import { apiFetch, type SystemConfig } from "@/lib/api"
 import React from "react"
-
-type SystemConfig = {
-  routing_engine: string
-  traffic_multiplier: number
-  sla_risk_amplifier: number
-  alert_risk_threshold: number
-  demo_mode: boolean
-  nsga2_population_size: number
-  nsga2_generations: number
-  osrm_url: string
-  engine_health?: { engine: string; url: string; healthy: boolean }
-}
 
 export function SettingsDialog({ children }: { children: React.ReactElement }) {
   // Runtime control tower: engine, traffic, risk amplifier, threshold.
@@ -114,6 +102,33 @@ export function SettingsDialog({ children }: { children: React.ReactElement }) {
                 </CardHeader>
                 <CardContent>
                   <p className="text-xs text-muted-foreground">Risk at or above this value pages dispatch.</p>
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardDescription>GLEC Framework</CardDescription>
+                  <CardTitle className="text-xl capitalize">{data.glec_version ?? "N/A"}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-xs text-muted-foreground">
+                    Emission factors loaded for {data.emission_factors?.length ?? 0} vehicle types.
+                  </p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardDescription>UI Flags</CardDescription>
+                  <CardTitle className="text-xl">
+                    {data.ui_flags ? Object.keys(data.ui_flags).length : 0} active
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-xs text-muted-foreground truncate">
+                    {data.ui_flags ? Object.entries(data.ui_flags).filter(([, v]) => v).map(([k]) => k).join(", ") : "None"}
+                  </p>
                 </CardContent>
               </Card>
             </div>
