@@ -13,7 +13,7 @@ const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://useorca.vercel.app";
 export const metadata: Metadata = {
   metadataBase: new URL(appUrl),
   title: {
-    default: "ORCA - Optimized Routing & Carbon Analytics",
+    default: "ORCA - Logistics Intelligence",
     template: "ORCA | %s",
   },
   description:
@@ -44,7 +44,7 @@ export const metadata: Metadata = {
     canonical: appUrl,
   },
   openGraph: {
-    title: "ORCA - Optimized Routing & Carbon Analytics",
+    title: "ORCA - Logistics Intelligence",
     description:
       "AI-Powered Carbon-Aware Logistics Intelligence for Resilient & Sustainable Delivery Networks.",
     url: appUrl,
@@ -56,14 +56,14 @@ export const metadata: Metadata = {
         url: `${appUrl}/orca-design.jpg`,
         width: 1200,
         height: 630,
-        alt: "ORCA - Optimized Routing & Carbon Analytics",
+        alt: "ORCA - Logistics Intelligence",
         type: "image/jpeg",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "ORCA - Optimized Routing & Carbon Analytics",
+    title: "ORCA - Logistics Intelligence",
     description:
       "AI-Powered Carbon-Aware Logistics Intelligence for Resilient & Sustainable Delivery Networks.",
     creator: "Tim Manusia yang tak pakai AI akan kalah",

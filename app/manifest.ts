@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "ORCA - Optimized Routing & Carbon Analytics",
+    name: "ORCA Logistics",
     short_name: "ORCA Logistics",
     description: "Enterprise AI control tower for carbon-aware logistics, route optimization, real-time fleet telemetry, and resilient supply chain networks.",
     start_url: "/",
