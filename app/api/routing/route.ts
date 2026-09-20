@@ -82,7 +82,8 @@ export async function GET(req: NextRequest) {
         )
       }
     }
-  } catch {
+  } catch (error) {
+    console.error("[Routing API] OSRM Fetch Error:", error, "URL:", osrmUrl);
     // If waypoints route failed, retry direct route on OSRM
   }
 
@@ -107,7 +108,8 @@ export async function GET(req: NextRequest) {
           })
         }
       }
-    } catch {
+    } catch (error) {
+      console.error("[Routing API] OSRM Direct Fetch Error:", error, "URL:", directUrl);
       // Fallback below
     }
   }
