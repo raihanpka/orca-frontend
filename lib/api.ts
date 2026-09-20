@@ -1,4 +1,4 @@
-export const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:8010";
+export const API_BASE = (process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:8010").replace(/\/+$/, "");
 export const API_TOKEN = process.env.NEXT_PUBLIC_API_TOKEN ?? "dd82cd5adbcbaa1ea1d95cb9c804dcbaafc1ef32dc23368452527b256ba03037";
 
 type ApiEnvelope<T> = {
