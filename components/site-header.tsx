@@ -24,10 +24,11 @@ export function SiteHeader() {
             <Image
               src="/orca-brand.svg"
               alt="ORCA"
-              width={76}
-              height={26}
+              width={82}
+              height={30}
               priority
-              className="h-[26px] w-auto object-contain shrink-0"
+              style={{ width: "auto" }}
+              className="h-[30px] w-auto object-contain shrink-0"
             />
             {/* Multi-line Tagline Container (configurable lines & styling) */}
             <div className="hidden sm:flex flex-col justify-center border-l border-border pl-2.5 py-0.5 select-none">
