@@ -58,8 +58,14 @@ export async function GET(req: NextRequest) {
       next: { revalidate: 3600 },
     })
 
+    if (!res.ok) {
+      console.error("[Routing API] OSRM Fetch NOT OK:", res.status, res.statusText, "URL:", osrmUrl);
+    }
     if (res.ok) {
       const data = await res.json()
+      if (data.code !== "Ok") {
+        console.error("[Routing API] OSRM Fetch returned non-Ok code:", data.code, data.message);
+      }
       if (data.code === "Ok" && data.routes && data.routes.length > 0) {
         const route = data.routes[altIndex] || data.routes[data.routes.length - 1] || data.routes[0]
         // OSRM GeoJSON gives [lng, lat], Leaflet requires [lat, lng]
@@ -92,6 +98,9 @@ export async function GET(req: NextRequest) {
     try {
       const directUrl = `${OSRM_BASE}/route/v1/driving/${origLng},${origLat};${destLng},${destLat}?overview=full&geometries=geojson&alternatives=true`
       const directRes = await fetch(directUrl, { signal: AbortSignal.timeout(3000) })
+      if (!directRes.ok) {
+        console.error("[Routing API] OSRM Direct Fetch NOT OK:", directRes.status, directRes.statusText, "URL:", directUrl);
+      }
       if (directRes.ok) {
         const directData = await directRes.json()
         if (directData.code === "Ok" && directData.routes && directData.routes.length > 0) {
