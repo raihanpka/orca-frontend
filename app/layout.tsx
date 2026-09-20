@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(appUrl),
   title: {
     default: "ORCA | Logistics Intelligence",
-    template: "%s | ORCA",
+    template: "ORCA | %s",
   },
   description:
     "AI-Powered Carbon-Aware Logistics Intelligence for Resilient & Sustainable Delivery Networks.",
@@ -53,11 +53,11 @@ export const metadata: Metadata = {
     type: "website",
     images: [
       {
-        url: `${appUrl}/opengraph-image`,
+        url: `${appUrl}/orca-design.jpg`,
         width: 1200,
         height: 630,
         alt: "ORCA — AI-Powered Carbon-Aware Logistics Intelligence for Resilient & Sustainable Delivery Networks",
-        type: "image/png",
+        type: "image/jpeg",
       },
     ],
   },
@@ -68,7 +68,7 @@ export const metadata: Metadata = {
       "AI-Powered Carbon-Aware Logistics Intelligence for Resilient & Sustainable Delivery Networks.",
     creator: "Tim Manusia yang tak pakai AI akan kalah",
     site: "@useorca",
-    images: [`${appUrl}/opengraph-image`],
+    images: [`${appUrl}/orca-design.jpg`],
   },
   robots: {
     index: true,

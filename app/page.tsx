@@ -1,6 +1,6 @@
 "use client"
 
-import { Suspense, useCallback, useEffect } from "react"
+import { Suspense, useCallback, useEffect, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import useSWR from "swr"
 import { XIcon } from "lucide-react"
@@ -20,8 +20,14 @@ function ControlTowerContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const waybillParam = searchParams.get("waybill")
-  const hubFilter = searchParams.get("hub")
+  const urlHub = searchParams.get("hub")
+  const [hubFilter, setHubFilter] = useState<string | null>(urlHub)
   const openDrawer = useWaybill((s) => s.open)
+
+  // Keep hubFilter in sync with URL search params (e.g. initial load or back/forward navigation)
+  useEffect(() => {
+    setHubFilter(urlHub)
+  }, [urlHub])
 
   const { data: hubData } = useSWR<{ hubs: HubMetric[] }>(
     "/analytics/hubs",
@@ -43,12 +49,12 @@ function ControlTowerContent() {
     (a) => (a.delay_probability ?? 0) >= 0.70 || (a.sla_risk_score ?? 0) >= 70
   ).length
 
-  // Dynamically update document title with alert count
+  // Dynamically update document title with alert count prefixed with brand
   useEffect(() => {
     if (highRiskAlerts > 0) {
-      document.title = `Control Tower (${highRiskAlerts} Alerts) | ORCA`
+      document.title = `ORCA | Control Tower (${highRiskAlerts} Alerts)`
     } else {
-      document.title = "Control Tower | ORCA"
+      document.title = "ORCA | Control Tower"
     }
   }, [highRiskAlerts])
 
@@ -61,6 +67,7 @@ function ControlTowerContent() {
 
   const handleSelectHub = useCallback(
     (hubId: string | null) => {
+      setHubFilter(hubId) // Instant UI feedback without delay
       const params = new URLSearchParams(searchParams.toString())
       if (hubId) {
         params.set("hub", hubId)

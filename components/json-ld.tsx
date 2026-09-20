@@ -14,7 +14,7 @@ export function JsonLd() {
     },
     "description": "AI-Powered Carbon-Aware Logistics Intelligence for Resilient & Sustainable Delivery Networks.",
     "url": baseUrl,
-    "image": `${baseUrl}/opengraph-image`,
+    "image": `${baseUrl}/orca-design.jpg`,
     "author": {
       "@type": "Organization",
       "name": "Tim Manusia yang tak pakai AI akan kalah",
