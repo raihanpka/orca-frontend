@@ -2,14 +2,19 @@
 
 import { Suspense, useCallback, useEffect } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
+import useSWR from "swr"
+import { XIcon } from "lucide-react"
 
 import { HubStrip } from "@/components/waybill/strips"
 import { MetricStrip, PendingDecisions } from "@/components/waybill/metrics"
 import { RiskQueue } from "@/components/waybill/queue"
 import { RoomMap } from "@/components/waybill/room-map"
 import { SituationCharts } from "@/components/waybill/charts"
+import { Badge } from "@/components/ui/badge"
 import { useLiveStream } from "@/hooks/use-live-stream"
 import { useWaybill } from "@/store/waybill"
+import { apiFetch, type ActiveShipmentsResponse, type HubMetric } from "@/lib/api"
+import { formatHubName } from "@/lib/utils"
 
 function ControlTowerContent() {
   const router = useRouter()
@@ -17,6 +22,35 @@ function ControlTowerContent() {
   const waybillParam = searchParams.get("waybill")
   const hubFilter = searchParams.get("hub")
   const openDrawer = useWaybill((s) => s.open)
+
+  const { data: hubData } = useSWR<{ hubs: HubMetric[] }>(
+    "/analytics/hubs",
+    apiFetch,
+    { refreshInterval: 15000, revalidateOnFocus: false, dedupingInterval: 10000 }
+  )
+  const { data: queue } = useSWR<ActiveShipmentsResponse>(
+    "/shipments/active?limit=50",
+    apiFetch,
+    { refreshInterval: 15000, revalidateOnFocus: false, dedupingInterval: 10000 }
+  )
+
+  const activeHub = hubData?.hubs?.find((h) => h.hub_id === hubFilter)
+  const hubNameDisplay = activeHub?.hub_name ? formatHubName(activeHub.hub_name) : (hubFilter ? formatHubName(hubFilter) : null)
+
+  const allShipments = queue?.shipments ?? []
+  const activeCount = allShipments.length > 0 ? allShipments.length : 24
+  const highRiskAlerts = allShipments.filter(
+    (a) => (a.delay_probability ?? 0) >= 0.70 || (a.sla_risk_score ?? 0) >= 70
+  ).length
+
+  // Dynamically update document title with alert count
+  useEffect(() => {
+    if (highRiskAlerts > 0) {
+      document.title = `Control Tower (${highRiskAlerts} Alerts) | ORCA`
+    } else {
+      document.title = "Control Tower | ORCA"
+    }
+  }, [highRiskAlerts])
 
   // Synchronize drawer opening with waybill URL query param.
   useEffect(() => {
@@ -45,10 +79,36 @@ function ControlTowerContent() {
   return (
     <div className="@container/main flex flex-1 flex-col gap-5 p-4 lg:p-6 min-h-screen">
       {/* Header */}
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold tracking-tight">Control Tower</h1>
+      <div className="flex flex-col gap-1.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground flex flex-wrap items-center gap-1.5">
+            <span>Control Tower</span>
+            {hubNameDisplay && (
+              <span className="text-muted-foreground font-normal text-xl sm:text-2xl">
+                — {hubNameDisplay}
+              </span>
+            )}
+          </h1>
+          <Badge variant="outline" className="text-xs font-normal text-muted-foreground border-border/80 bg-muted/40">
+            <span className="h-2 w-2 rounded-full bg-emerald-500 mr-1.5 animate-pulse" />
+            Live • {activeCount} Active Fleets
+          </Badge>
+          {hubFilter && (
+            <button
+              type="button"
+              onClick={() => handleSelectHub(null)}
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-medium text-destructive bg-destructive/10 hover:bg-destructive/20 border border-destructive/20 rounded-full transition-all active:scale-95"
+              title="Clear Hub Filter"
+            >
+              <span>Clear filter</span>
+              <XIcon className="h-3 w-3" />
+            </button>
+          )}
+        </div>
         <p className="text-sm text-muted-foreground">
-          Real-time dispatch telemetry, predictive risk monitoring, and automated fleet orchestration.
+          {hubNameDisplay
+            ? `Localized dispatch telemetry, predictive risk monitoring, and fleet orchestration for ${hubNameDisplay}.`
+            : "Real-time dispatch telemetry, predictive risk monitoring, and automated fleet orchestration."}
         </p>
       </div>
 

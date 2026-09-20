@@ -13,8 +13,8 @@ const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://useorca.vercel.app";
 export const metadata: Metadata = {
   metadataBase: new URL(appUrl),
   title: {
-    default: "ORCA — AI-Powered Carbon-Aware Logistics Intelligence | AI Open Innovation Challenge",
-    template: "%s | ORCA Logistics",
+    default: "ORCA | Logistics Intelligence",
+    template: "%s | ORCA",
   },
   description:
     "AI-Powered Carbon-Aware Logistics Intelligence for Resilient & Sustainable Delivery Networks.",
