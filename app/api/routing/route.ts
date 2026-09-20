@@ -17,7 +17,6 @@ function interpolateFallback(start: [number, number], end: [number, number]): [n
 
 // Proxy turn-by-turn road network coordinates from self-hosted OSRM engine.
 export async function GET(req: NextRequest) {
-  console.log("[Routing API] Debug ENV -> OSRM_BASE:", OSRM_BASE, "| process.env.OSRM_URL:", process.env.OSRM_URL)
   const { searchParams } = new URL(req.url)
   const origin = searchParams.get("origin") // lat,lng
   const destination = searchParams.get("destination") // lat,lng
@@ -59,14 +58,8 @@ export async function GET(req: NextRequest) {
       next: { revalidate: 3600 },
     })
 
-    if (!res.ok) {
-      console.error("[Routing API] OSRM Fetch NOT OK:", res.status, res.statusText, "URL:", osrmUrl);
-    }
     if (res.ok) {
       const data = await res.json()
-      if (data.code !== "Ok") {
-        console.error("[Routing API] OSRM Fetch returned non-Ok code:", data.code, data.message);
-      }
       if (data.code === "Ok" && data.routes && data.routes.length > 0) {
         const route = data.routes[altIndex] || data.routes[data.routes.length - 1] || data.routes[0]
         // OSRM GeoJSON gives [lng, lat], Leaflet requires [lat, lng]
@@ -89,8 +82,7 @@ export async function GET(req: NextRequest) {
         )
       }
     }
-  } catch (error) {
-    console.error("[Routing API] OSRM Fetch Error:", error, "URL:", osrmUrl);
+  } catch {
     // If waypoints route failed, retry direct route on OSRM
   }
 
@@ -99,9 +91,6 @@ export async function GET(req: NextRequest) {
     try {
       const directUrl = `${OSRM_BASE}/route/v1/driving/${origLng},${origLat};${destLng},${destLat}?overview=full&geometries=geojson&alternatives=true`
       const directRes = await fetch(directUrl, { signal: AbortSignal.timeout(3000) })
-      if (!directRes.ok) {
-        console.error("[Routing API] OSRM Direct Fetch NOT OK:", directRes.status, directRes.statusText, "URL:", directUrl);
-      }
       if (directRes.ok) {
         const directData = await directRes.json()
         if (directData.code === "Ok" && directData.routes && directData.routes.length > 0) {
@@ -118,8 +107,7 @@ export async function GET(req: NextRequest) {
           })
         }
       }
-    } catch (error) {
-      console.error("[Routing API] OSRM Direct Fetch Error:", error);
+    } catch {
       // Fallback below
     }
   }
@@ -154,8 +142,8 @@ export async function GET(req: NextRequest) {
         )
       }
     }
-  } catch (error) {
-    console.error("[Routing API] OSRM Mirror Fetch Error:", error);
+  } catch {
+    // Final fallback below
   }
 
   const fallbackCoords = interpolateFallback([origLat, origLng], [destLat, destLng])
