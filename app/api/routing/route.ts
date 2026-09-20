@@ -17,6 +17,7 @@ function interpolateFallback(start: [number, number], end: [number, number]): [n
 
 // Proxy turn-by-turn road network coordinates from self-hosted OSRM engine.
 export async function GET(req: NextRequest) {
+  console.log("[Routing API] Debug ENV -> OSRM_BASE:", OSRM_BASE, "| process.env.OSRM_URL:", process.env.OSRM_URL)
   const { searchParams } = new URL(req.url)
   const origin = searchParams.get("origin") // lat,lng
   const destination = searchParams.get("destination") // lat,lng
