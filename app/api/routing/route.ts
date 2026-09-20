@@ -124,6 +124,40 @@ export async function GET(req: NextRequest) {
     }
   }
 
+  // Fallback 2: Public OSRM mirror if self-hosted OSRM is unreachable (e.g. firewalled in cloud/Vercel)
+  try {
+    const mirrorUrl = `https://router.project-osrm.org/route/v1/driving/${coordList.join(";")}?overview=full&geometries=geojson&alternatives=true`
+    const mirrorRes = await fetch(mirrorUrl, {
+      signal: AbortSignal.timeout(4000),
+      next: { revalidate: 3600 },
+    })
+    if (mirrorRes.ok) {
+      const mirrorData = await mirrorRes.json()
+      if (mirrorData.code === "Ok" && mirrorData.routes && mirrorData.routes.length > 0) {
+        const route = mirrorData.routes[altIndex] || mirrorData.routes[mirrorData.routes.length - 1] || mirrorData.routes[0]
+        const coordinates: [number, number][] = route.geometry.coordinates.map(
+          (c: [number, number]) => [c[1], c[0]]
+        )
+        return NextResponse.json(
+          {
+            code: "Ok",
+            coordinates,
+            distance_km: Number((route.distance / 1000).toFixed(2)),
+            duration_min: Number((route.duration / 60).toFixed(1)),
+            source: "osrm_mirror",
+          },
+          {
+            headers: {
+              "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
+            },
+          }
+        )
+      }
+    }
+  } catch (error) {
+    console.error("[Routing API] OSRM Mirror Fetch Error:", error);
+  }
+
   const fallbackCoords = interpolateFallback([origLat, origLng], [destLat, destLng])
   return NextResponse.json(
     {
