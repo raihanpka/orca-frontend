@@ -109,7 +109,7 @@ export async function GET(req: NextRequest) {
         }
       }
     } catch (error) {
-      console.error("[Routing API] OSRM Direct Fetch Error:", error, "URL:", directUrl);
+      console.error("[Routing API] OSRM Direct Fetch Error:", error);
       // Fallback below
     }
   }
