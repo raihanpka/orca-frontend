@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useRef, useEffect, useMemo } from "react"
+import { useState, useRef, useEffect, useMemo, useCallback } from "react"
 import {
   SparklesIcon,
   XIcon,
@@ -299,10 +299,16 @@ export function FloatingCopilot() {
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const isNearBottomRef = useRef(true)
 
+  const scrollToBottom = useCallback(() => {
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop = scrollContainerRef.current.scrollHeight
+    }
+  }, [])
+
   const handleScroll = () => {
     if (!scrollContainerRef.current) return
     const { scrollTop, scrollHeight, clientHeight } = scrollContainerRef.current
-    isNearBottomRef.current = scrollHeight - scrollTop - clientHeight < 70
+    isNearBottomRef.current = scrollHeight - scrollTop - clientHeight < 80
   }
 
   // Rehydrate store on client mount
@@ -323,7 +329,25 @@ export function FloatingCopilot() {
     return result
   }, [selectedWaybillId, suggestionSeed])
 
-  // Confine scrolling strictly to the chat container itself (never jerk window/page scroll)
+  // Always force scroll to bottom whenever the panel is opened
+  useEffect(() => {
+    if (isOpen) {
+      isNearBottomRef.current = true
+      scrollToBottom()
+      const r1 = requestAnimationFrame(scrollToBottom)
+      const t1 = setTimeout(scrollToBottom, 50)
+      const t2 = setTimeout(scrollToBottom, 150)
+      const t3 = setTimeout(scrollToBottom, 300)
+      return () => {
+        cancelAnimationFrame(r1)
+        clearTimeout(t1)
+        clearTimeout(t2)
+        clearTimeout(t3)
+      }
+    }
+  }, [isOpen, scrollToBottom])
+
+  // Confine scrolling strictly to the chat container itself when messages change or stream
   useEffect(() => {
     if (isOpen && scrollContainerRef.current && isNearBottomRef.current) {
       scrollContainerRef.current.scrollTop = scrollContainerRef.current.scrollHeight
@@ -365,13 +389,26 @@ export function FloatingCopilot() {
     addMessage({ role: "agent", text: "", timestamp: nowStr })
 
     try {
+      const sessionId = useCopilotStore.getState().sessionId
       const response = await fetch(`${API_BASE}/agent/ask/stream`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-API-Token": API_TOKEN },
-        body: JSON.stringify({ message: text, waybill_id: selectedWaybillId || undefined, history }),
+        body: JSON.stringify({ message: text, waybill_id: selectedWaybillId || undefined, history, session_id: sessionId }),
       })
 
       if (!response.ok || !response.body) {
+        if (response.status === 429) {
+          let errorMsg = "AI request quota reached or query in progress. Please wait a moment."
+          try {
+            const errJson = await response.json()
+            if (errJson?.error) {
+              errorMsg = typeof errJson.error === "string" ? errJson.error : errJson.error.message || errorMsg
+            }
+          } catch {
+            // body parse fallback
+          }
+          throw new Error(errorMsg)
+        }
         throw new Error(`API request failed: ${response.status}`)
       }
       const reader = response.body.getReader()
@@ -402,7 +439,10 @@ export function FloatingCopilot() {
             }
           } else if (evt.event === "token") {
             streamedText += JSON.parse(evt.data).text
-            patchLastMessage({ text: streamedText })
+            patchLastMessage({ text: streamedText, status: undefined })
+          } else if (evt.event === "status") {
+            const statusText = JSON.parse(evt.data).text
+            patchLastMessage({ status: statusText })
           }
         }
       }
@@ -566,99 +606,103 @@ export function FloatingCopilot() {
             onScroll={handleScroll}
             className="flex-1 overflow-y-auto p-4 space-y-3.5 text-xs bg-muted/15 overscroll-contain"
           >
-            {messages.map((msg, index) => {
-              const isUser = msg.role === "user"
-              return (
-                <div key={index} className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
-                  <div
-                    className={`rounded-2xl px-4 py-3 text-xs leading-relaxed shadow-xs transition-all ${
-                      isUser
-                        ? "max-w-[85%] bg-primary text-primary-foreground rounded-br-xs font-medium ml-auto"
-                        : "w-full max-w-[94%] bg-card text-foreground border border-border/80 rounded-tl-xs"
-                    }`}
-                  >
-                    {!isUser && (
-                      <div className="flex items-center justify-between pb-1.5 mb-2 border-b border-border/60 text-[10px] text-muted-foreground select-none">
-                        <span className="font-semibold text-foreground flex items-center gap-1.5">
-                          <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-                          Decision Intelligence
-                        </span>
-                        <span className="font-mono opacity-75">{msg.timestamp || "Live"}</span>
-                      </div>
-                    )}
+              {messages.map((msg, index) => {
+                const isUser = msg.role === "user"
+                return (
+                  <div key={index} className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
+                    <div
+                      className={`rounded-2xl px-4 py-3 text-xs leading-relaxed shadow-xs transition-all ${
+                        isUser
+                          ? "max-w-[85%] bg-primary text-primary-foreground rounded-br-xs font-medium ml-auto"
+                          : "w-full max-w-[94%] bg-card text-foreground border border-border/80 rounded-tl-xs"
+                      }`}
+                    >
+                      {!isUser && (
+                        <div className="flex items-center justify-between pb-1.5 mb-2 border-b border-border/60 text-[10px] text-muted-foreground select-none">
+                          <span className="font-semibold text-foreground flex items-center gap-1.5">
+                            <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                            Decision Intelligence
+                          </span>
+                          <span className="font-mono opacity-75">{msg.timestamp || "Live"}</span>
+                        </div>
+                      )}
 
-                    {msg.text ? (
-                      isUser ? (
-                        <p className="whitespace-pre-wrap">{msg.text}</p>
+                      {msg.text ? (
+                        isUser ? (
+                          <p className="whitespace-pre-wrap">{msg.text}</p>
+                        ) : (
+                          <FormattedText text={msg.text} onWaybillClick={openWaybill} />
+                        )
                       ) : (
-                        <FormattedText text={msg.text} onWaybillClick={openWaybill} />
-                      )
-                    ) : (
-                      <span className="flex gap-1.5 py-1.5 items-center">
-                        <span className="h-2 w-2 rounded-full bg-primary/70 animate-bounce" />
-                        <span className="h-2 w-2 rounded-full bg-primary/70 animate-bounce [animation-delay:0.15s]" />
-                        <span className="h-2 w-2 rounded-full bg-primary/70 animate-bounce [animation-delay:0.3s]" />
-                      </span>
-                    )}
+                        <div className="flex flex-col gap-2 py-1">
+                          <span className="flex gap-1.5 items-center">
+                            <span className="h-2 w-2 rounded-full bg-primary/70 animate-bounce" />
+                            <span className="h-2 w-2 rounded-full bg-primary/70 animate-bounce [animation-delay:0.15s]" />
+                            <span className="h-2 w-2 rounded-full bg-primary/70 animate-bounce [animation-delay:0.3s]" />
+                          </span>
+                          {msg.status && (
+                            <span className="text-xs text-primary/80 font-mono animate-pulse">{msg.status}</span>
+                          )}
+                        </div>
+                      )}
 
-                    {/* WhatsApp courier link */}
-                    {msg.waLink && (
-                      <div className="mt-2.5 pt-2 border-t border-border">
-                        <a
-                          href={msg.waLink}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 text-xs font-semibold shadow-xs transition-all active:scale-95"
-                        >
-                          <MessageCircleIcon className="h-3.5 w-3.5" />
-                          <span>Open Courier WhatsApp Dispatch</span>
-                        </a>
-                      </div>
-                    )}
-
-                    {/* Collapsible Telemetry & Grounding Audit (Zero AI Slop) */}
-                    {!isUser && (
-                      <TelemetryAuditCard
-                        citations={msg.citations}
-                        toolCalls={msg.toolCalls}
-                        subagents={msg.subagents}
-                      />
-                    )}
-
-                    {/* Quick action buttons attached to agent response */}
-                    {msg.quickActions && msg.quickActions.length > 0 && (
-                      <div className="mt-3 pt-2.5 border-t border-border flex flex-wrap gap-1.5">
-                        {msg.quickActions.map((action) => (
-                          <Button
-                            key={action.id}
-                            size="xs"
-                            variant="outline"
-                            disabled={resolving}
-                            onClick={() =>
-                              action.tool === "open_drawer" && action.waybill_id
-                                ? openWaybill(action.waybill_id)
-                                : proposeInterrupt(action)
-                            }
-                            className="h-7 text-xs font-semibold gap-1.5 border-primary/30 text-primary hover:bg-primary hover:text-primary-foreground shadow-2xs transition-all active:scale-95"
+                      {/* WhatsApp courier link */}
+                      {msg.waLink && (
+                        <div className="mt-2.5 pt-2 border-t border-border">
+                          <a
+                            href={msg.waLink}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 text-xs font-semibold shadow-xs transition-all active:scale-95"
                           >
-                            {action.tool === "open_drawer" ? (
-                              <ExternalLinkIcon className="h-3 w-3" />
-                            ) : action.tool === "reroute_waybill" ? (
-                              <CompassIcon className="h-3 w-3" />
-                            ) : (
-                              <SendIcon className="h-3 w-3" />
-                            )}
-                            {action.label}
-                          </Button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )
-            })}
+                            <MessageCircleIcon className="h-3.5 w-3.5" />
+                            <span>Open Courier WhatsApp Dispatch</span>
+                          </a>
+                        </div>
+                      )}
 
-          </div>
+                      {/* Collapsible Telemetry & Grounding Audit (Zero AI Slop) */}
+                      {!isUser && (
+                        <TelemetryAuditCard
+                          citations={msg.citations}
+                          toolCalls={msg.toolCalls}
+                          subagents={msg.subagents}
+                        />
+                      )}
+
+                      {/* Quick action buttons attached to agent response */}
+                      {msg.quickActions && msg.quickActions.length > 0 && (
+                        <div className="mt-3 pt-2.5 border-t border-border flex flex-wrap gap-1.5">
+                          {msg.quickActions.map((action) => (
+                            <Button
+                              key={action.id}
+                              size="xs"
+                              variant="outline"
+                              disabled={resolving}
+                              onClick={() =>
+                                action.tool === "open_drawer" && action.waybill_id
+                                  ? openWaybill(action.waybill_id)
+                                  : proposeInterrupt(action)
+                              }
+                              className="h-7 text-xs font-semibold gap-1.5 border-primary/30 text-primary hover:bg-primary hover:text-primary-foreground shadow-2xs transition-all active:scale-95"
+                            >
+                              {action.tool === "open_drawer" ? (
+                                <ExternalLinkIcon className="h-3 w-3" />
+                              ) : action.tool === "reroute_waybill" ? (
+                                <CompassIcon className="h-3 w-3" />
+                              ) : (
+                                <SendIcon className="h-3 w-3" />
+                              )}
+                              {action.label}
+                            </Button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
 
           {/* Pending HITL Authorization Banner */}
           {pending && (
