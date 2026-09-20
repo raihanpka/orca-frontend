@@ -183,11 +183,13 @@ export function SettingsDialog({ children }: { children: React.ReactElement }) {
                     {data.routing_engine}
                   </div>
                   <code className="text-[10px] font-mono text-muted-foreground truncate max-w-[160px] bg-muted/50 px-1 py-0.5 rounded border">
-                    {data.osrm_url}
+                    {data.routing_engine === "stadia" ? (data.engine_health?.url || "https://api.stadiamaps.com") : data.osrm_url}
                   </code>
                 </div>
                 <p className="text-[11px] text-muted-foreground leading-snug">
-                  Contraction hierarchies graph serving real-time OSRM matrix calculations.
+                  {data.routing_engine === "stadia"
+                    ? "Cloud Valhalla routing engine providing global road network calculations."
+                    : "Contraction hierarchies graph serving real-time OSRM matrix calculations."}
                 </p>
               </div>
 
