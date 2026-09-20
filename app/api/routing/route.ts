@@ -123,7 +123,7 @@ export async function GET(req: NextRequest) {
     },
     {
       headers: {
-        "Cache-Control": "public, max-age=600, stale-while-revalidate=3600",
+        "Cache-Control": "no-store, no-cache, must-revalidate",
       },
     }
   )
