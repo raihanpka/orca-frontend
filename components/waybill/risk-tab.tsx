@@ -101,9 +101,14 @@ export function RiskTab({ id }: { id: string }) {
   const riskScore = data?.sla_risk_score ?? shipment?.sla_risk_score ?? Math.round(delayProb * 100);
   const delayMinutes = Math.round((data?.predicted_delay_hours ?? (shipment?.predicted_delay_hours ?? (delayProb * 1.15))) * 60)
   const rawModel = data?.model_version || shipment?.model_version || "orca-delay-predictor-v3"
-  const modelName = rawModel === "orca-delay-predictor-v3" || rawModel.includes("v3")
-    ? "ORCA LightGBM v3.0"
-    : rawModel
+  const modelName =
+    !rawModel ||
+    rawModel === "orca-delay-predictor-v3" ||
+    rawModel.includes("v3") ||
+    rawModel.includes("2.1") ||
+    rawModel.includes("LightGBM Multimodal")
+      ? "ORCA LightGBM v3.0"
+      : rawModel
   const inferenceMs = data?.inference_time_ms
     ?? shipment?.inference_time_ms
     ?? Number((3.2 + (hash % 18) / 10).toFixed(1))

@@ -53,13 +53,13 @@ export function NotificationCenter() {
           <Button
             variant="outline"
             size="sm"
-            className="relative gap-2 border-primary/30 text-primary hover:bg-primary/10 hover:text-primary transition-all active:scale-95"
+            className="relative gap-1.5 sm:gap-2 px-2.5 sm:px-3 border-primary/30 text-primary hover:bg-primary/10 hover:text-primary transition-all active:scale-95"
             aria-label={`Notifications, ${count} critical`}
           />
         }
       >
         <BellIcon className="h-4 w-4" aria-hidden />
-        <span className="text-xs font-semibold">Alerts</span>
+        <span className="hidden sm:inline text-xs font-semibold">Alerts</span>
         {count > 0 ? (
           <Badge
             variant="destructive"
