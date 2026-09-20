@@ -85,7 +85,7 @@ function ControlTowerContent() {
             <span>Control Tower</span>
             {hubNameDisplay && (
               <span className="text-muted-foreground font-normal text-xl sm:text-2xl">
-                — {hubNameDisplay}
+                - {hubNameDisplay}
               </span>
             )}
           </h1>
