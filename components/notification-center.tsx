@@ -29,18 +29,20 @@ export function NotificationCenter() {
   )
 
   const alerts = data?.alerts ?? []
-  const highRiskAlerts = alerts.filter((a) => a.sla_risk_score >= 70)
+  const highRiskAlerts = alerts.filter((a) => a.sla_risk_score >= 70 && a.status !== "acknowledged")
   const count = highRiskAlerts.length
 
-  async function handleAcknowledge(alertId: string, shipmentId: string) {
-    try {
-      await apiFetch(`/alerts/${alertId}/acknowledge`, {
-        method: "POST",
-        body: JSON.stringify({ acknowledged_by: "dispatcher" }),
-      })
-      await mutate()
-    } catch {
-      // Keep optimistic or revalidate
+  async function handleAcknowledge(alertId: string, shipmentId: string, alreadyAcknowledged = false) {
+    if (!alreadyAcknowledged) {
+      try {
+        await apiFetch(`/alerts/${alertId}/acknowledge`, {
+          method: "POST",
+          body: JSON.stringify({ acknowledged_by: "dispatcher" }),
+        })
+        await mutate()
+      } catch {
+        // Keep optimistic or revalidate
+      }
     }
     openWaybill(shipmentId)
     setOpen(false)
@@ -91,28 +93,43 @@ export function NotificationCenter() {
             </div>
           ) : (
             alerts.map((alert) => {
-              const isHigh = alert.sla_risk_score >= 70
+              const isAck = alert.status === "acknowledged"
+              const isHigh = alert.sla_risk_score >= 70 && !isAck
               return (
                 <div
                   key={alert.id}
                   className={`flex flex-col gap-2 p-3 rounded-lg border transition-colors ${
-                    isHigh
+                    isAck
+                      ? "border-emerald-500/20 bg-emerald-500/5 dark:bg-emerald-950/15"
+                      : isHigh
                       ? "border-red-500/30 bg-red-500/5 dark:bg-red-950/20"
                       : "border-border bg-card"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <TriangleAlertIcon
-                        className={`h-4 w-4 shrink-0 ${isHigh ? "text-red-600 dark:text-red-400" : "text-amber-500"}`}
-                        aria-hidden
-                      />
+                      {isAck ? (
+                        <CheckCircle2Icon className="h-4 w-4 shrink-0 text-emerald-500" aria-hidden />
+                      ) : (
+                        <TriangleAlertIcon
+                          className={`h-4 w-4 shrink-0 ${isHigh ? "text-red-600 dark:text-red-400" : "text-amber-500"}`}
+                          aria-hidden
+                        />
+                      )}
                       <span className="font-mono text-xs font-bold">
                         {alert.external_id ?? alert.shipment_id.slice(0, 8)}
                       </span>
+                      {isAck && (
+                        <Badge
+                          variant="outline"
+                          className="text-[9px] font-semibold text-emerald-600 dark:text-emerald-400 border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0 h-4"
+                        >
+                          Acknowledged
+                        </Badge>
+                      )}
                     </div>
                     <Badge
-                      variant={isHigh ? "destructive" : "outline"}
+                      variant={isAck ? "outline" : isHigh ? "destructive" : "outline"}
                       className="text-[10px] font-semibold uppercase tracking-wider"
                     >
                       Risk {alert.sla_risk_score.toFixed(0)}
@@ -129,9 +146,9 @@ export function NotificationCenter() {
                       variant="ghost"
                       size="xs"
                       className="h-6 gap-1 text-[11px] text-primary hover:text-primary font-medium"
-                      onClick={() => handleAcknowledge(alert.id, alert.shipment_id)}
+                      onClick={() => handleAcknowledge(alert.id, alert.shipment_id, isAck)}
                     >
-                      Remediate
+                      {isAck ? "Inspect" : "Remediate"}
                       <ExternalLinkIcon className="h-3 w-3" />
                     </Button>
                   </div>
