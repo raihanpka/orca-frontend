@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { mutate } from "swr"
 import { API_BASE } from "@/lib/api"
 
@@ -11,8 +11,11 @@ export type LiveStreamEvent = {
   timestamp?: string
 }
 
+export type StreamConnectionStatus = "connecting" | "connected" | "reconnecting" | "offline"
+
 export function useLiveStream(onEvent?: (event: LiveStreamEvent) => void) {
   // Listen to Server-Sent Events from core backend for instant UI updates without page refresh.
+  const [status, setStatus] = useState<StreamConnectionStatus>("connecting")
   const eventSourceRef = useRef<EventSource | null>(null)
 
   useEffect(() => {
@@ -22,8 +25,17 @@ export function useLiveStream(onEvent?: (event: LiveStreamEvent) => void) {
     const es = new EventSource(streamUrl)
     eventSourceRef.current = es
 
+    es.onopen = () => {
+      setStatus("connected")
+    }
+
+    es.addEventListener("connected", () => {
+      setStatus("connected")
+    })
+
     es.addEventListener("prediction.updated", (e) => {
       try {
+        setStatus("connected")
         const parsed = JSON.parse(e.data)
         // Optimistic cache mutation to avoid network roundtrips
         mutate("/shipments/active?limit=50", (currentData: Record<string, unknown> | undefined) => {
@@ -50,6 +62,7 @@ export function useLiveStream(onEvent?: (event: LiveStreamEvent) => void) {
 
     es.addEventListener("alert.raised", (e) => {
       try {
+        setStatus("connected")
         const parsed = JSON.parse(e.data)
         // Refresh alerts strip and shipments queue instantly
         mutate("/alerts/recent", (currentData: Record<string, unknown> | undefined) => {
@@ -68,13 +81,16 @@ export function useLiveStream(onEvent?: (event: LiveStreamEvent) => void) {
     })
 
     es.onerror = () => {
-      // EventSource automatically reconnects on error
+      setStatus("reconnecting")
     }
 
     return () => {
       es.close()
       eventSourceRef.current = null
+      setStatus("offline")
     }
   }, [onEvent])
+
+  return { status, isConnected: status === "connected" }
 }
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 
-const OSRM_BASE = process.env.OSRM_URL || "http://localhost:5000"
+const apiBase = (process.env.NEXT_PUBLIC_API_BASE ?? "https://api-orca.thelunareix.my.id").replace(/\/+$/, "")
+const OSRM_BASE = process.env.OSRM_URL || (apiBase.startsWith("http://localhost") ? "http://localhost:5000" : `${apiBase}/osrm`)
 
 // Generate synthetic intermediate coordinates between two points as fallback.
 function interpolateFallback(start: [number, number], end: [number, number]): [number, number][] {

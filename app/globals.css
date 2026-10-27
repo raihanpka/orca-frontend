@@ -201,6 +201,12 @@
   .leaflet-container {
     font-family: inherit;
   }
+  .dark .leaflet-container {
+    background: #0B0F17;
+  }
+  .dark .leaflet-tile {
+    filter: brightness(0.6) invert(1) contrast(3) hue-rotate(200deg) saturate(0.3) brightness(0.7);
+  }
   .leaflet-tooltip {
     border-radius: 0.375rem;
     border-color: var(--border);

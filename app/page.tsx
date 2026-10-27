@@ -81,7 +81,7 @@ function ControlTowerContent() {
   )
 
   // Listen to live streaming SSE for real-time reactivity without browser refresh.
-  useLiveStream()
+  const { status: sseStatus, isConnected: sseConnected } = useLiveStream()
 
   return (
     <div className="@container/main flex flex-1 flex-col gap-5 p-4 lg:p-6 min-h-screen">
@@ -100,6 +100,20 @@ function ControlTowerContent() {
             <span className="h-2 w-2 rounded-full bg-emerald-500 mr-1.5 animate-pulse" />
             Live • {activeCount} Active Fleets
           </Badge>
+          {sseConnected ? (
+            <Badge variant="outline" className="text-xs font-medium border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 gap-1.5 py-0.5">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+              </span>
+              SSE Active (Low Latency)
+            </Badge>
+          ) : (
+            <Badge variant="outline" className="text-xs font-medium border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400 gap-1.5 py-0.5">
+              <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse mr-1" />
+              {sseStatus === "reconnecting" ? "SSE Reconnecting..." : "SSE Connecting..."}
+            </Badge>
+          )}
           {hubFilter && (
             <button
               type="button"

@@ -225,10 +225,38 @@ export async function apiFetch<T>(path: string, init?: RequestInit, timeoutMs = 
       });
     } catch (networkErr) {
       if (typeof window !== "undefined") {
-        const altBase = API_BASE === localBase ? devBase : localBase;
-        const fallbackUrl = path === "/analytics/carriers" ? "/api/analytics/carriers" : `${altBase}${path}`;
+        const isLocal = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+        if (isLocal) {
+          const altBase = API_BASE === localBase ? devBase : localBase;
+          const fallbackUrl = path === "/analytics/carriers" ? "/api/analytics/carriers" : `${altBase}${path}`;
+          try {
+            response = await fetch(fallbackUrl, {
+              ...init,
+              signal: controller.signal,
+              headers: {
+                "Content-Type": "application/json",
+                "X-API-Token": API_TOKEN,
+                ...(init?.headers ?? {})
+              }
+            });
+          } catch {
+            throw networkErr;
+          }
+        } else {
+          throw networkErr;
+        }
+      } else {
+        throw networkErr;
+      }
+    }
+
+    // If remote returns 404 on local environment, fallback to alternative local port
+    if (response.status === 404 && typeof window !== "undefined") {
+      const isLocal = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+      if (isLocal) {
         try {
-          response = await fetch(fallbackUrl, {
+          const fallbackUrl = path === "/analytics/carriers" ? "/api/analytics/carriers" : `${localBase}${path}`;
+          const fallbackRes = await fetch(fallbackUrl, {
             ...init,
             signal: controller.signal,
             headers: {
@@ -237,32 +265,12 @@ export async function apiFetch<T>(path: string, init?: RequestInit, timeoutMs = 
               ...(init?.headers ?? {})
             }
           });
-        } catch {
-          throw networkErr;
-        }
-      } else {
-        throw networkErr;
-      }
-    }
-
-    // If remote returns 404, fallback to local gateway or Next.js internal API route
-    if (response.status === 404 && typeof window !== "undefined") {
-      try {
-        const fallbackUrl = path === "/analytics/carriers" ? "/api/analytics/carriers" : `${localBase}${path}`;
-        const fallbackRes = await fetch(fallbackUrl, {
-          ...init,
-          signal: controller.signal,
-          headers: {
-            "Content-Type": "application/json",
-            "X-API-Token": API_TOKEN,
-            ...(init?.headers ?? {})
+          if (fallbackRes.ok) {
+            response = fallbackRes;
           }
-        });
-        if (fallbackRes.ok) {
-          response = fallbackRes;
+        } catch {
+          // Keep original 404 response if fallback is unreachable
         }
-      } catch {
-        // Keep original 404 response if fallback is unreachable
       }
     }
 

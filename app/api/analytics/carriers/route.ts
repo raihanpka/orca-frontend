@@ -2,12 +2,12 @@ import { NextResponse } from "next/server";
 import staticCarriers from "@/lib/carriers-data.json";
 
 export async function GET() {
-  // First try core gateway on host
-  const localBase = "http://127.0.0.1:8010";
+  // First try core gateway
+  const apiBase = (process.env.NEXT_PUBLIC_API_BASE ?? "https://api-orca.thelunareix.my.id").replace(/\/+$/, "");
   const token = process.env.NEXT_PUBLIC_API_TOKEN ?? "dd82cd5adbcbaa1ea1d95cb9c804dcbaafc1ef32dc23368452527b256ba03037";
 
   try {
-    const res = await fetch(`${localBase}/analytics/carriers`, {
+    const res = await fetch(`${apiBase}/analytics/carriers`, {
       headers: { "X-API-Token": token },
       next: { revalidate: 30 }
     });
