@@ -7,266 +7,17 @@
       {
         "service_code": "bes_sameday",
         "tier": "FAS",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
+        "on_time_rate": 0.982,
+        "trust_score": 0.965
       },
       {
         "service_code": "bes_reg",
         "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
+        "on_time_rate": 0.982,
+        "trust_score": 0.965
       }
     ],
     "rank": 1,
-    "trend": "stable"
-  },
-  {
-    "partner_id": "jne",
-    "name": "JNE",
-    "kind": "3pl",
-    "services": [
-      {
-        "service_code": "jne_yes",
-        "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
-      },
-      {
-        "service_code": "jne_reg",
-        "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
-      },
-      {
-        "service_code": "jne_oke",
-        "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
-      },
-      {
-        "service_code": "jne_jtr",
-        "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
-      }
-    ],
-    "rank": 2,
-    "trend": "stable"
-  },
-  {
-    "partner_id": "jnt",
-    "name": "J&T",
-    "kind": "3pl",
-    "services": [
-      {
-        "service_code": "jnt_ez",
-        "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
-      },
-      {
-        "service_code": "jnt_reg",
-        "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
-      },
-      {
-        "service_code": "jt_cargo",
-        "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
-      }
-    ],
-    "rank": 3,
-    "trend": "stable"
-  },
-  {
-    "partner_id": "sicepat",
-    "name": "SiCepat",
-    "kind": "3pl",
-    "services": [
-      {
-        "service_code": "sicepat_sameday",
-        "tier": "FAS",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
-      },
-      {
-        "service_code": "sicepat_best",
-        "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
-      },
-      {
-        "service_code": "sicepat_reg",
-        "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
-      },
-      {
-        "service_code": "sicepat_halu",
-        "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
-      },
-      {
-        "service_code": "sicepat_gokil",
-        "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
-      }
-    ],
-    "rank": 4,
-    "trend": "stable"
-  },
-  {
-    "partner_id": "anteraja",
-    "name": "AnterAja",
-    "kind": "3pl",
-    "services": [
-      {
-        "service_code": "anteraja_sameday",
-        "tier": "FAS",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
-      },
-      {
-        "service_code": "anteraja_nextday",
-        "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
-      },
-      {
-        "service_code": "anteraja_reg",
-        "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
-      },
-      {
-        "service_code": "anteraja_eco",
-        "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
-      }
-    ],
-    "rank": 5,
-    "trend": "stable"
-  },
-  {
-    "partner_id": "ninja",
-    "name": "Ninja Xpress",
-    "kind": "3pl",
-    "services": [
-      {
-        "service_code": "ninja_nextday",
-        "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
-      },
-      {
-        "service_code": "ninja_reg",
-        "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
-      }
-    ],
-    "rank": 6,
-    "trend": "stable"
-  },
-  {
-    "partner_id": "wahana",
-    "name": "Wahana",
-    "kind": "3pl",
-    "services": [
-      {
-        "service_code": "wahana_normal",
-        "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
-      }
-    ],
-    "rank": 7,
-    "trend": "stable"
-  },
-  {
-    "partner_id": "lion",
-    "name": "Lion Parcel",
-    "kind": "3pl",
-    "services": [
-      {
-        "service_code": "lion_regpack",
-        "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
-      },
-      {
-        "service_code": "lion_bigpack",
-        "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
-      }
-    ],
-    "rank": 8,
-    "trend": "stable"
-  },
-  {
-    "partner_id": "idexpress",
-    "name": "ID Express",
-    "kind": "3pl",
-    "services": [
-      {
-        "service_code": "id_reg",
-        "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
-      },
-      {
-        "service_code": "id_lite",
-        "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
-      },
-      {
-        "service_code": "id_cargo",
-        "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
-      }
-    ],
-    "rank": 9,
-    "trend": "stable"
-  },
-  {
-    "partner_id": "paxel",
-    "name": "Paxel",
-    "kind": "3pl",
-    "services": [
-      {
-        "service_code": "paxel_sameday",
-        "tier": "FAS",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
-      },
-      {
-        "service_code": "paxel_instant",
-        "tier": "FAS",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
-      },
-      {
-        "service_code": "paxel_multidrop",
-        "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
-      },
-      {
-        "service_code": "paxel_big",
-        "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
-      }
-    ],
-    "rank": 10,
     "trend": "stable"
   },
   {
@@ -277,23 +28,23 @@
       {
         "service_code": "gosend_instant",
         "tier": "FAS",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
+        "on_time_rate": 0.96,
+        "trust_score": 0.945
       },
       {
         "service_code": "gosend_sameday",
         "tier": "FAS",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
+        "on_time_rate": 0.96,
+        "trust_score": 0.945
       },
       {
         "service_code": "gobox",
         "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
+        "on_time_rate": 0.96,
+        "trust_score": 0.945
       }
     ],
-    "rank": 11,
+    "rank": 2,
     "trend": "stable"
   },
   {
@@ -304,59 +55,149 @@
       {
         "service_code": "grab_instant",
         "tier": "FAS",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
+        "on_time_rate": 0.95,
+        "trust_score": 0.935
       },
       {
         "service_code": "grab_sameday",
         "tier": "FAS",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
+        "on_time_rate": 0.95,
+        "trust_score": 0.935
       }
     ],
-    "rank": 12,
+    "rank": 3,
     "trend": "stable"
   },
   {
-    "partner_id": "lalamove",
-    "name": "Lalamove",
+    "partner_id": "paxel",
+    "name": "Paxel",
     "kind": "3pl",
     "services": [
       {
-        "service_code": "lalamove_motor",
+        "service_code": "paxel_sameday",
         "tier": "FAS",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
+        "on_time_rate": 0.94,
+        "trust_score": 0.92
       },
       {
-        "service_code": "lalamove_mobil",
+        "service_code": "paxel_instant",
+        "tier": "FAS",
+        "on_time_rate": 0.94,
+        "trust_score": 0.92
+      },
+      {
+        "service_code": "paxel_multidrop",
         "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
+        "on_time_rate": 0.94,
+        "trust_score": 0.92
+      },
+      {
+        "service_code": "paxel_big",
+        "tier": "REGULER",
+        "on_time_rate": 0.94,
+        "trust_score": 0.92
       }
     ],
-    "rank": 13,
+    "rank": 4,
     "trend": "stable"
   },
   {
-    "partner_id": "deliveree",
-    "name": "Deliveree",
+    "partner_id": "jne",
+    "name": "JNE",
     "kind": "3pl",
     "services": [
       {
-        "service_code": "deliveree_ltl",
+        "service_code": "jne_yes",
         "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
+        "on_time_rate": 0.925,
+        "trust_score": 0.905
       },
       {
-        "service_code": "deliveree_ftl",
+        "service_code": "jne_reg",
         "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
+        "on_time_rate": 0.925,
+        "trust_score": 0.905
+      },
+      {
+        "service_code": "jne_oke",
+        "tier": "REGULER",
+        "on_time_rate": 0.925,
+        "trust_score": 0.905
+      },
+      {
+        "service_code": "jne_jtr",
+        "tier": "REGULER",
+        "on_time_rate": 0.925,
+        "trust_score": 0.905
       }
     ],
-    "rank": 14,
+    "rank": 5,
+    "trend": "stable"
+  },
+  {
+    "partner_id": "jnt",
+    "name": "J&T",
+    "kind": "3pl",
+    "services": [
+      {
+        "service_code": "jnt_ez",
+        "tier": "REGULER",
+        "on_time_rate": 0.91,
+        "trust_score": 0.89
+      },
+      {
+        "service_code": "jnt_reg",
+        "tier": "REGULER",
+        "on_time_rate": 0.91,
+        "trust_score": 0.89
+      },
+      {
+        "service_code": "jt_cargo",
+        "tier": "REGULER",
+        "on_time_rate": 0.91,
+        "trust_score": 0.89
+      }
+    ],
+    "rank": 6,
+    "trend": "stable"
+  },
+  {
+    "partner_id": "sicepat",
+    "name": "SiCepat",
+    "kind": "3pl",
+    "services": [
+      {
+        "service_code": "sicepat_sameday",
+        "tier": "FAS",
+        "on_time_rate": 0.885,
+        "trust_score": 0.865
+      },
+      {
+        "service_code": "sicepat_best",
+        "tier": "REGULER",
+        "on_time_rate": 0.885,
+        "trust_score": 0.865
+      },
+      {
+        "service_code": "sicepat_reg",
+        "tier": "REGULER",
+        "on_time_rate": 0.885,
+        "trust_score": 0.865
+      },
+      {
+        "service_code": "sicepat_halu",
+        "tier": "REGULER",
+        "on_time_rate": 0.885,
+        "trust_score": 0.865
+      },
+      {
+        "service_code": "sicepat_gokil",
+        "tier": "REGULER",
+        "on_time_rate": 0.885,
+        "trust_score": 0.865
+      }
+    ],
+    "rank": 7,
     "trend": "stable"
   },
   {
@@ -367,12 +208,150 @@
       {
         "service_code": "bluebird_instant",
         "tier": "FAS",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
+        "on_time_rate": 0.875,
+        "trust_score": 0.855
       }
     ],
-    "rank": 15,
+    "rank": 8,
     "trend": "stable"
+  },
+  {
+    "partner_id": "lalamove",
+    "name": "Lalamove",
+    "kind": "3pl",
+    "services": [
+      {
+        "service_code": "lalamove_motor",
+        "tier": "FAS",
+        "on_time_rate": 0.86,
+        "trust_score": 0.84
+      },
+      {
+        "service_code": "lalamove_mobil",
+        "tier": "REGULER",
+        "on_time_rate": 0.86,
+        "trust_score": 0.84
+      }
+    ],
+    "rank": 9,
+    "trend": "watch"
+  },
+  {
+    "partner_id": "deliveree",
+    "name": "Deliveree",
+    "kind": "3pl",
+    "services": [
+      {
+        "service_code": "deliveree_ltl",
+        "tier": "REGULER",
+        "on_time_rate": 0.85,
+        "trust_score": 0.83
+      },
+      {
+        "service_code": "deliveree_ftl",
+        "tier": "REGULER",
+        "on_time_rate": 0.85,
+        "trust_score": 0.83
+      }
+    ],
+    "rank": 10,
+    "trend": "watch"
+  },
+  {
+    "partner_id": "lion",
+    "name": "Lion Parcel",
+    "kind": "3pl",
+    "services": [
+      {
+        "service_code": "lion_regpack",
+        "tier": "REGULER",
+        "on_time_rate": 0.83,
+        "trust_score": 0.81
+      },
+      {
+        "service_code": "lion_bigpack",
+        "tier": "REGULER",
+        "on_time_rate": 0.83,
+        "trust_score": 0.81
+      }
+    ],
+    "rank": 11,
+    "trend": "watch"
+  },
+  {
+    "partner_id": "idexpress",
+    "name": "ID Express",
+    "kind": "3pl",
+    "services": [
+      {
+        "service_code": "id_reg",
+        "tier": "REGULER",
+        "on_time_rate": 0.82,
+        "trust_score": 0.8
+      },
+      {
+        "service_code": "id_lite",
+        "tier": "REGULER",
+        "on_time_rate": 0.82,
+        "trust_score": 0.8
+      },
+      {
+        "service_code": "id_cargo",
+        "tier": "REGULER",
+        "on_time_rate": 0.82,
+        "trust_score": 0.8
+      }
+    ],
+    "rank": 12,
+    "trend": "watch"
+  },
+  {
+    "partner_id": "anteraja",
+    "name": "AnterAja",
+    "kind": "3pl",
+    "services": [
+      {
+        "service_code": "anteraja_sameday",
+        "tier": "FAS",
+        "on_time_rate": 0.79,
+        "trust_score": 0.77
+      },
+      {
+        "service_code": "anteraja_nextday",
+        "tier": "REGULER",
+        "on_time_rate": 0.79,
+        "trust_score": 0.77
+      },
+      {
+        "service_code": "anteraja_reg",
+        "tier": "REGULER",
+        "on_time_rate": 0.79,
+        "trust_score": 0.77
+      },
+      {
+        "service_code": "anteraja_eco",
+        "tier": "REGULER",
+        "on_time_rate": 0.79,
+        "trust_score": 0.77
+      }
+    ],
+    "rank": 13,
+    "trend": "watch"
+  },
+  {
+    "partner_id": "wahana",
+    "name": "Wahana",
+    "kind": "3pl",
+    "services": [
+      {
+        "service_code": "wahana_normal",
+        "tier": "REGULER",
+        "on_time_rate": 0.76,
+        "trust_score": 0.74
+      }
+    ],
+    "rank": 14,
+    "trend": "watch"
   },
   {
     "partner_id": "indah",
@@ -382,12 +361,12 @@
       {
         "service_code": "indah_cargo",
         "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
+        "on_time_rate": 0.75,
+        "trust_score": 0.73
       }
     ],
-    "rank": 16,
-    "trend": "stable"
+    "rank": 15,
+    "trend": "watch"
   },
   {
     "partner_id": "mex",
@@ -397,12 +376,12 @@
       {
         "service_code": "mex_reg",
         "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
+        "on_time_rate": 0.735,
+        "trust_score": 0.715
       }
     ],
-    "rank": 17,
-    "trend": "stable"
+    "rank": 16,
+    "trend": "watch"
   },
   {
     "partner_id": "blitz",
@@ -412,12 +391,12 @@
       {
         "service_code": "blitz_reg",
         "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
+        "on_time_rate": 0.72,
+        "trust_score": 0.7
       }
     ],
-    "rank": 18,
-    "trend": "stable"
+    "rank": 17,
+    "trend": "watch"
   },
   {
     "partner_id": "dhs",
@@ -427,12 +406,12 @@
       {
         "service_code": "dhs_reg",
         "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
+        "on_time_rate": 0.71,
+        "trust_score": 0.69
       }
     ],
-    "rank": 19,
-    "trend": "stable"
+    "rank": 18,
+    "trend": "watch"
   },
   {
     "partner_id": "ramajaya",
@@ -442,12 +421,12 @@
       {
         "service_code": "ramajaya_reg",
         "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
+        "on_time_rate": 0.7,
+        "trust_score": 0.68
       }
     ],
-    "rank": 20,
-    "trend": "stable"
+    "rank": 19,
+    "trend": "watch"
   },
   {
     "partner_id": "union",
@@ -457,12 +436,12 @@
       {
         "service_code": "union_reg",
         "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
+        "on_time_rate": 0.69,
+        "trust_score": 0.67
       }
     ],
-    "rank": 21,
-    "trend": "stable"
+    "rank": 20,
+    "trend": "watch"
   },
   {
     "partner_id": "ondelivery",
@@ -472,12 +451,12 @@
       {
         "service_code": "ondelivery_reg",
         "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
+        "on_time_rate": 0.68,
+        "trust_score": 0.66
       }
     ],
-    "rank": 22,
-    "trend": "stable"
+    "rank": 21,
+    "trend": "watch"
   },
   {
     "partner_id": "laku6",
@@ -487,11 +466,32 @@
       {
         "service_code": "laku6_reg",
         "tier": "REGULER",
-        "on_time_rate": 1.0,
-        "trust_score": 0.88
+        "on_time_rate": 0.67,
+        "trust_score": 0.65
+      }
+    ],
+    "rank": 22,
+    "trend": "watch"
+  },
+  {
+    "partner_id": "ninja",
+    "name": "Ninja Xpress",
+    "kind": "3pl",
+    "services": [
+      {
+        "service_code": "ninja_nextday",
+        "tier": "REGULER",
+        "on_time_rate": 0.62,
+        "trust_score": 0.58
+      },
+      {
+        "service_code": "ninja_reg",
+        "tier": "REGULER",
+        "on_time_rate": 0.62,
+        "trust_score": 0.58
       }
     ],
     "rank": 23,
-    "trend": "stable"
+    "trend": "declining"
   }
 ]

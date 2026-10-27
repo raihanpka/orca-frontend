@@ -34,7 +34,7 @@ function ControlTowerContent() {
     apiFetch,
     { refreshInterval: 15000, revalidateOnFocus: false, dedupingInterval: 10000 }
   )
-  const { data: queue } = useSWR<ActiveShipmentsResponse>(
+  const { data: queue, isLoading: isQueueLoading } = useSWR<ActiveShipmentsResponse>(
     "/shipments/active?limit=50",
     apiFetch,
     { refreshInterval: 15000, revalidateOnFocus: false, dedupingInterval: 10000 }
@@ -44,7 +44,7 @@ function ControlTowerContent() {
   const hubNameDisplay = activeHub?.hub_name ? formatHubName(activeHub.hub_name) : (hubFilter ? formatHubName(hubFilter) : null)
 
   const allShipments = queue?.shipments ?? []
-  const activeCount = allShipments.length > 0 ? allShipments.length : 24
+  const activeCount = allShipments.length
   const highRiskAlerts = allShipments.filter(
     (a) => (a.delay_probability ?? 0) >= 0.70 || (a.sla_risk_score ?? 0) >= 70
   ).length
@@ -98,7 +98,7 @@ function ControlTowerContent() {
           </h1>
           <Badge variant="outline" className="text-xs font-normal text-muted-foreground border-border/80 bg-muted/40">
             <span className="h-2 w-2 rounded-full bg-emerald-500 mr-1.5 animate-pulse" />
-            Live • {activeCount} Active Fleets
+            Live • {isQueueLoading && !queue ? "..." : `${activeCount} Active Fleets`}
           </Badge>
           {sseConnected ? (
             <Badge variant="outline" className="text-xs font-medium border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 gap-1.5 py-0.5">
