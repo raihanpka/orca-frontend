@@ -153,7 +153,7 @@ function FormattedText({
                         e.stopPropagation()
                         onWaybillClick(part)
                       }}
-                      className="inline-flex items-center gap-1 font-mono font-bold text-[11px] px-1.5 py-0.5 rounded bg-primary/10 text-primary hover:bg-primary/20 border border-primary/25 transition-all mx-0.5 align-baseline select-none active:scale-95"
+                      className="inline-flex items-center gap-1 font-mono font-bold text-[11px] px-1.5 py-0.5 rounded bg-primary/10 text-primary hover:bg-primary/20 border border-primary/25 transition-all mx-0.5 align-baseline active:scale-95"
                       title={`Inspect waybill ${part} in drawer`}
                     >
                       <span>{part}</span>
