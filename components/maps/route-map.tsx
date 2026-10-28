@@ -50,6 +50,42 @@ export type DestinationPin = {
   stops?: DestinationStop[]
 }
 
+export type TileTheme = "osm" | "dark" | "light" | "satellite"
+
+export type LayerVisibility = {
+  couriers?: boolean
+  hubs?: boolean
+  routes?: boolean
+  stops?: boolean
+}
+
+export const TILE_LAYERS: Record<TileTheme, { name: string; url: string; attribution: string; maxZoom?: number }> = {
+  dark: {
+    name: "Night Ops (Dark)",
+    url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+    attribution: '&copy; <a href="https://carto.com/">CARTO</a> &copy; <a href="https://www.openstreetmap.org/copyright">OSM</a>',
+    maxZoom: 19,
+  },
+  osm: {
+    name: "Street (OSM)",
+    url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    maxZoom: 19,
+  },
+  light: {
+    name: "Daylight (Positron)",
+    url: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
+    attribution: '&copy; <a href="https://carto.com/">CARTO</a> &copy; <a href="https://www.openstreetmap.org/copyright">OSM</a>',
+    maxZoom: 19,
+  },
+  satellite: {
+    name: "Satellite (Esri)",
+    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    attribution: "Tiles &copy; Esri",
+    maxZoom: 18,
+  },
+}
+
 type RouteMapProps = {
   title?: string
   points: Point[]
@@ -61,6 +97,14 @@ type RouteMapProps = {
   focusPoint?: [number, number] | null
   onMarkerClick?: (id: string) => void
   onHubClick?: (hubId: string) => void
+  tileTheme?: TileTheme
+  layerVisibility?: LayerVisibility
+  recenterTrigger?: number
+  zoomControl?: boolean
+}
+
+function isValidLatLng(lat: unknown, lng: unknown): lat is number {
+  return typeof lat === "number" && typeof lng === "number" && Number.isFinite(lat) && Number.isFinite(lng)
 }
 
 function markerClassName(tone?: Point["tone"]) {
@@ -81,25 +125,41 @@ export function RouteMap({
   focusPoint,
   onMarkerClick,
   onHubClick,
+  tileTheme = "osm",
+  layerVisibility,
+  recenterTrigger,
+  zoomControl = true,
 }: RouteMapProps) {
   // Render interactive map with square hub nodes, courier telemetry, and active navigation corridors.
-  const center = points[0]?.coordinates ?? ([106.8272, -6.1754] as [number, number])
-  const extractedLine = points.map((point) => [point.coordinates[1], point.coordinates[0]] as [number, number])
+  const validCenter = points.find((p) => p.coordinates && isValidLatLng(p.coordinates[1], p.coordinates[0]))?.coordinates
+  const center = validCenter && isValidLatLng(validCenter[1], validCenter[0]) ? validCenter : ([106.8272, -6.1754] as [number, number])
+
+  const extractedLine = points
+    .filter((point) => point.coordinates && isValidLatLng(point.coordinates[1], point.coordinates[0]))
+    .map((point) => [point.coordinates[1], point.coordinates[0]] as [number, number])
+
   // Only render path if it contains actual street-following geometry (> 2 points), avoiding jarring straight lines.
-  const activePath = roadGeometry && roadGeometry.length > 1
+  const rawPath = roadGeometry && roadGeometry.length > 1
     ? roadGeometry
     : routeLine && routeLine.length >= 2
     ? routeLine.map((coord) => [coord[1], coord[0]] as [number, number])
     : null
 
-  const boundsCoords: [number, number][] = activePath && activePath.length > 1
+  const activePath = rawPath
+    ? rawPath.filter((c) => Array.isArray(c) && isValidLatLng(c[0], c[1]))
+    : null
+
+  const rawBounds: [number, number][] = activePath && activePath.length > 1
     ? activePath
-    : destinationPin
+    : destinationPin && isValidLatLng(destinationPin.coordinates[1], destinationPin.coordinates[0])
     ? [...extractedLine, [destinationPin.coordinates[1], destinationPin.coordinates[0]]]
     : extractedLine
 
+  const boundsCoords: [number, number][] = rawBounds.filter((c) => Array.isArray(c) && isValidLatLng(c[0], c[1]))
+
   // If we only have 2 points and no roadGeometry, it's a straight-line loading placeholder.
   const isStraightPlaceholder = activePath && activePath.length === 2 && (!roadGeometry || roadGeometry.length === 0)
+  const currentTile = TILE_LAYERS[tileTheme] || TILE_LAYERS.osm
 
   return (
     <div className={cn("flex flex-col overflow-hidden bg-card text-card-foreground shadow-xs", className)}>
@@ -107,26 +167,28 @@ export function RouteMap({
         <MapContainer
           center={[center[1], center[0]]}
           zoom={9}
-          zoomControl
+          zoomControl={zoomControl}
           scrollWheelZoom
           className="absolute inset-0 h-full w-full z-0"
         >
           <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            key={tileTheme}
+            attribution={currentTile.attribution}
+            url={currentTile.url}
+            maxZoom={currentTile.maxZoom ?? 19}
           />
-          <FitRouteBounds coordinates={boundsCoords} focusPoint={focusPoint} />
+          <FitRouteBounds coordinates={boundsCoords} focusPoint={focusPoint} recenterTrigger={recenterTrigger} />
           <MapResizeHandler />
 
           {/* Active Navigation Road Polyline (Uber and Locus style) */}
-          {activePath && activePath.length > 1 ? (
+          {layerVisibility?.routes !== false && activePath && activePath.length > 1 ? (
             <>
               <Polyline
                 positions={activePath}
                 pathOptions={{ 
-                  color: isStraightPlaceholder ? "var(--muted-foreground)" : "var(--primary)", 
+                  color: isStraightPlaceholder ? "var(--muted-foreground)" : tileTheme === "dark" ? "#38bdf8" : "var(--primary)", 
                   weight: isStraightPlaceholder ? 4 : 6, 
-                  opacity: isStraightPlaceholder ? 0.4 : 0.3, 
+                  opacity: isStraightPlaceholder ? 0.4 : 0.35, 
                   lineCap: "round", 
                   lineJoin: "round",
                   dashArray: isStraightPlaceholder ? "5, 10" : undefined
@@ -135,7 +197,7 @@ export function RouteMap({
               <Polyline
                 positions={activePath}
                 pathOptions={{ 
-                  color: isStraightPlaceholder ? "var(--muted-foreground)" : "var(--primary)", 
+                  color: isStraightPlaceholder ? "var(--muted-foreground)" : tileTheme === "dark" ? "#60a5fa" : "var(--primary)", 
                   weight: isStraightPlaceholder ? 2 : 3.5, 
                   opacity: isStraightPlaceholder ? 0.6 : 0.95, 
                   lineCap: "round", 
@@ -147,7 +209,7 @@ export function RouteMap({
           ) : null}
 
           {/* Square Hub Markers */}
-          {hubs?.map((hub) => (
+          {layerVisibility?.hubs !== false && hubs?.filter((hub) => hub.coordinates && isValidLatLng(hub.coordinates[1], hub.coordinates[0])).map((hub) => (
             <Marker
               key={hub.id}
               position={[hub.coordinates[1], hub.coordinates[0]]}
@@ -168,7 +230,7 @@ export function RouteMap({
           ))}
 
           {/* Circular Courier Tokens */}
-          {points.map((point, index) => {
+          {layerVisibility?.couriers !== false && points.filter((point) => point.coordinates && isValidLatLng(point.coordinates[1], point.coordinates[0])).map((point, index) => {
             return (
               <Marker
                 key={point.id ?? `${point.label}-${index}`}
@@ -190,7 +252,7 @@ export function RouteMap({
           })}
 
           {/* Active Courier Destination Pin */}
-          {destinationPin ? (
+          {layerVisibility?.stops !== false && destinationPin && isValidLatLng(destinationPin.coordinates[1], destinationPin.coordinates[0]) ? (
             <Marker
               key={`dest-${destinationPin.coordinates.join(",")}`}
               position={[destinationPin.coordinates[1], destinationPin.coordinates[0]]}
@@ -210,7 +272,7 @@ export function RouteMap({
           ) : null}
 
           {/* Sequenced multi-drop tour stops (Locus style) */}
-          {destinationPin?.stops?.map((stop) => (
+          {layerVisibility?.stops !== false && destinationPin?.stops?.filter((stop) => stop.coordinates && isValidLatLng(stop.coordinates[1], stop.coordinates[0])).map((stop) => (
             <Marker
               key={`stop-${stop.seq}`}
               position={[stop.coordinates[1], stop.coordinates[0]]}
@@ -218,7 +280,7 @@ export function RouteMap({
               zIndexOffset={800}
             >
               <Tooltip direction="top" offset={[0, -12]} className="font-mono text-[10px]">
-                Stop {stop.seq}: {stop.label} {stop.isDone ? "✓ Delivered" : "(Pending)"}
+                Stop {stop.seq}: {stop.label} • {stop.isDone ? "Delivered" : "Pending"}
               </Tooltip>
             </Marker>
           ))}
@@ -249,16 +311,25 @@ function MapResizeHandler() {
   return null
 }
 
-function FitRouteBounds({coordinates, focusPoint}: {coordinates: [number, number][], focusPoint?: [number, number] | null}) {
+function FitRouteBounds({
+  coordinates,
+  focusPoint,
+  recenterTrigger,
+}: {
+  coordinates: [number, number][]
+  focusPoint?: [number, number] | null
+  recenterTrigger?: number
+}) {
   const map = useMap()
   useEffect(() => {
-    if (focusPoint) {
+    if (focusPoint && isValidLatLng(focusPoint[1], focusPoint[0])) {
       map.flyTo([focusPoint[1], focusPoint[0]], 14, { duration: 1.5 })
       return
     }
-    if (coordinates.length < 2) return
-    map.fitBounds(L.latLngBounds(coordinates), {padding: [40, 40], maxZoom: 13, duration: 1.5})
-  }, [coordinates, focusPoint, map])
+    const validCoords = coordinates.filter((c) => Array.isArray(c) && isValidLatLng(c[0], c[1]))
+    if (validCoords.length < 2) return
+    map.fitBounds(L.latLngBounds(validCoords), { padding: [40, 40], maxZoom: 13, duration: 1.5 })
+  }, [coordinates, focusPoint, recenterTrigger, map])
   return null
 }
 

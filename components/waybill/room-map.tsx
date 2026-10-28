@@ -1,15 +1,15 @@
 "use client"
 
 import dynamic from "next/dynamic"
-import { useEffect, useMemo, useSyncExternalStore } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import useSWR from "swr"
 
-import { ArrowRightIcon, XIcon } from "lucide-react"
+import { ArrowRightIcon, Maximize2, Minimize2, XIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { apiFetch, type ActiveShipmentsResponse, type ShipmentDetail } from "@/lib/api"
 import { useWaybill } from "@/store/waybill"
-import { resolveCarrierAndDriver, toTitleCase } from "@/lib/utils"
+import { cn, resolveCarrierAndDriver, toTitleCase } from "@/lib/utils"
 import type { DestinationPin, DestinationStop } from "@/components/maps/route-map"
 
 const internalFetch = (url: string) => fetch(url).then((r) => r.json())
@@ -35,6 +35,25 @@ const DEFAULT_HUBS: HubPoint[] = [
   { id: "hub_cawang",        name: "Hub Cawang (East Jakarta Sortation)",lat: -6.248300, lng: 106.871100 },
 ]
 
+const DEFAULT_HUBS_MAP = new Map(DEFAULT_HUBS.map((h) => [h.id, h]))
+
+function getHubCoordinates(hubId: string | null | undefined, apiHubList?: HubPoint[]): { lat: number; lng: number } {
+  if (!hubId) return { lat: -6.1754, lng: 106.8272 }
+  const defaultHub = DEFAULT_HUBS_MAP.get(hubId)
+  if (defaultHub && Number.isFinite(defaultHub.lat) && Number.isFinite(defaultHub.lng)) {
+    return { lat: defaultHub.lat, lng: defaultHub.lng }
+  }
+  if (apiHubList) {
+    const found = apiHubList.find((h) => h.id === hubId || (h as any).hub_id === hubId)
+    const lat = found?.lat ?? (found as any)?.latitude
+    const lng = found?.lng ?? (found as any)?.longitude
+    if (typeof lat === "number" && Number.isFinite(lat) && typeof lng === "number" && Number.isFinite(lng)) {
+      return { lat, lng }
+    }
+  }
+  return { lat: -6.1754, lng: 106.8272 }
+}
+
 function subscribeToTime(callback: () => void) {
   const interval = setInterval(callback, 15000)
   return () => clearInterval(interval)
@@ -55,13 +74,75 @@ export function RoomMap({
   hubFilter: string | null
   onSelectHub?: (hubId: string | null) => void
 }) {
-  // Control Tower Map: clusters shipments by Driver/Vehicle and displays square fulfillment hubs.
+  const [isFullscreen, setIsFullscreen] = useState(false)
+  const containerRef = useRef<HTMLDivElement>(null)
+
   const open = useWaybill((s) => s.open)
   const selectWaybill = useWaybill((s) => s.selectWaybill)
   const close = useWaybill((s) => s.close)
   const selectedId = useWaybill((s) => s.selectedId)
   const isDrawerOpen = useWaybill((s) => s.isDrawerOpen)
   const nowMs = useSyncExternalStore(subscribeToTime, getTimeSnapshot, getServerSnapshot)
+
+  // Fullscreen toggle handler
+  const toggleFullscreen = useCallback(() => {
+    setIsFullscreen((prev) => {
+      const next = !prev
+      if (next) {
+        if (containerRef.current?.requestFullscreen) {
+          containerRef.current.requestFullscreen().catch(() => {})
+        }
+      } else {
+        if (typeof document !== "undefined" && document.fullscreenElement && document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {})
+        }
+      }
+      return next
+    })
+  }, [])
+
+  // Listen to Escape & F keys and native fullscreen change
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      if (!document.fullscreenElement && isFullscreen) {
+        setIsFullscreen(false)
+      }
+    }
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName?.toLowerCase()
+      if (tag === "input" || tag === "textarea") return
+
+      if (e.key === "Escape" && isFullscreen) {
+        setIsFullscreen(false)
+        if (document.fullscreenElement && document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {})
+        }
+      } else if (e.key === "f" || e.key === "F") {
+        e.preventDefault()
+        toggleFullscreen()
+      }
+    }
+
+    document.addEventListener("fullscreenchange", handleFullscreenChange)
+    window.addEventListener("keydown", handleKeyDown)
+    return () => {
+      document.removeEventListener("fullscreenchange", handleFullscreenChange)
+      window.removeEventListener("keydown", handleKeyDown)
+    }
+  }, [isFullscreen, toggleFullscreen])
+
+  // Prevent background scroll when fullscreen
+  useEffect(() => {
+    if (isFullscreen) {
+      document.body.style.overflow = "hidden"
+    } else {
+      document.body.style.overflow = ""
+    }
+    return () => {
+      document.body.style.overflow = ""
+    }
+  }, [isFullscreen])
 
   const { data } = useSWR<ActiveShipmentsResponse>(
     "/shipments/active?limit=50",
@@ -97,9 +178,7 @@ export function RoomMap({
     const rows = data?.shipments ?? []
     const filtered = hubFilter ? rows.filter((r) => r.origin_hub_id === hubFilter) : rows
     const hubList = hubs?.hubs && hubs.hubs.length > 0 ? hubs.hubs : DEFAULT_HUBS
-    const hubById = new Map(hubList.map((h) => [h.id, h]))
 
-    // Driver grouping logic: group by driver_id or driver_name or vehicle_plate
     const driverMap = new Map<string, typeof rows>()
     for (const s of filtered) {
       const key = s.driver_id || s.driver_name || s.vehicle_plate || s.id
@@ -110,21 +189,26 @@ export function RoomMap({
     }
 
     return Array.from(driverMap.entries()).map(([, shipments], driverIdx) => {
-      // Sort shipments by highest SLA risk first
-      const sorted = [...shipments].sort((a, b) => (((b.delay_probability ?? 0) * 100) || (b.sla_risk_score ?? 0)) - (((a.delay_probability ?? 0) * 100) || (a.sla_risk_score ?? 0)))
+      const sorted = [...shipments].sort(
+        (a, b) =>
+          (((b.delay_probability ?? 0) * 100) || (b.sla_risk_score ?? 0)) -
+          (((a.delay_probability ?? 0) * 100) || (a.sla_risk_score ?? 0))
+      )
       const primary = sorted[0]
       const highestRisk = ((primary.delay_probability ?? 0) * 100) || (primary.sla_risk_score ?? 0)
       const batchCount = Math.max(shipments.length, primary.courier_batch_size ?? shipments.length)
 
-      const hub = hubById.get(primary.origin_hub_id)
-      const hubLat = hub ? hub.lat : -6.1754
-      const hubLng = hub ? hub.lng : 106.8272
+      const hubCoord = getHubCoordinates(primary.origin_hub_id, hubList)
+      const hubLat = hubCoord.lat
+      const hubLng = hubCoord.lng
 
-      // Destination coordinates from primary customer or deterministic offset per driver
-      const destLat = primary.customer_lat ?? (hubLat + ((driverIdx % 7) - 3) * 0.04)
-      const destLng = primary.customer_lng ?? (hubLng + ((driverIdx % 5) - 2) * 0.04)
+      const destLat = (primary.customer_lat != null && Number.isFinite(primary.customer_lat))
+        ? primary.customer_lat
+        : (hubLat + ((driverIdx % 7) - 3) * 0.04)
+      const destLng = (primary.customer_lng != null && Number.isFinite(primary.customer_lng))
+        ? primary.customer_lng
+        : (hubLng + ((driverIdx % 5) - 2) * 0.04)
 
-      // Calculate courier progress along transit leg
       let progress = 0.5
       if (primary.dispatched_at && primary.sla_deadline) {
         const startMs = new Date(primary.dispatched_at).getTime()
@@ -136,9 +220,13 @@ export function RoomMap({
         progress = ((driverIdx * 23 + 19) % 80 + 10) / 100
       }
 
-      // Single vehicle coordinate for the driver: prefer live GPS coordinate if available
-      const hasGps = primary.driver_current_lat != null && primary.driver_current_lat !== 0 &&
-                     primary.driver_current_lng != null && primary.driver_current_lng !== 0
+      const hasGps =
+        primary.driver_current_lat != null &&
+        Number.isFinite(primary.driver_current_lat) &&
+        primary.driver_current_lat !== 0 &&
+        primary.driver_current_lng != null &&
+        Number.isFinite(primary.driver_current_lng) &&
+        primary.driver_current_lng !== 0
       const courierLat = hasGps ? primary.driver_current_lat! : hubLat + progress * (destLat - hubLat)
       const courierLng = hasGps ? primary.driver_current_lng! : hubLng + progress * (destLng - hubLng)
 
@@ -166,29 +254,30 @@ export function RoomMap({
   const routeParams = useMemo(() => {
     if (!selectedShipment) return null
     const hubList = hubs?.hubs && hubs.hubs.length > 0 ? hubs.hubs : DEFAULT_HUBS
-    const originHub = hubList.find((h) => h.id === selectedShipment.origin_hub_id)
-    const hubLat = originHub ? originHub.lat : -6.175400
-    const hubLng = originHub ? originHub.lng : 106.827200
+    const hubCoord = getHubCoordinates(selectedShipment.origin_hub_id, hubList)
+    const hubLat = hubCoord.lat
+    const hubLng = hubCoord.lng
 
-    const custLat = selectedShipment.customer_lat ?? (hubLat - 0.015)
-    const custLng = selectedShipment.customer_lng ?? (hubLng + 0.015)
+    const custLat = (selectedShipment.customer_lat != null && Number.isFinite(selectedShipment.customer_lat))
+      ? selectedShipment.customer_lat
+      : (hubLat - 0.015)
+    const custLng = (selectedShipment.customer_lng != null && Number.isFinite(selectedShipment.customer_lng))
+      ? selectedShipment.customer_lng
+      : (hubLng + 0.015)
 
-    // Locate driver marker interpolated or live position
     const marker = points.find(
       (p) =>
         p.id === selectedShipment.id ||
         (selectedShipment.driver_id && p.driverId === selectedShipment.driver_id) ||
         p.shipmentIds?.includes(selectedShipment.id)
     )
-    const driverLat = marker ? marker.coordinates[1] : hubLat
-    const driverLng = marker ? marker.coordinates[0] : hubLng
+    const driverLat = (marker && Number.isFinite(marker.coordinates[1])) ? marker.coordinates[1] : hubLat
+    const driverLng = (marker && Number.isFinite(marker.coordinates[0])) ? marker.coordinates[0] : hubLng
 
     const role = selectedShipment.courier_role ?? "LAST_MILE"
     const batchSize = Math.max(1, selectedShipment.courier_batch_size ?? 1)
 
     if (role === "FIRST_MILE") {
-      // First-mile: courier moving from merchant (customer_lat/lng) to origin hub.
-      // Route from merchant pickup toward origin hub.
       return {
         startLat: custLat,
         startLng: custLng,
@@ -204,7 +293,6 @@ export function RoomMap({
     }
 
     if (role === "LAST_MILE" && batchSize > 1) {
-      // Last-mile multi-stop: route driver to the next pending stop along the tour.
       const extId = selectedShipment.external_id ?? selectedShipment.id
       const stopCount = Math.min(batchSize, 6)
       const currentStopIdx = Math.min(selectedShipment.stops_done ?? 0, stopCount - 1)
@@ -230,7 +318,6 @@ export function RoomMap({
       }
     }
 
-    // Default (LAST_MILE single drop, LINEHAUL, DIRECT_P2P): driver to customer address.
     return {
       startLat: driverLat,
       startLng: driverLng,
@@ -245,7 +332,7 @@ export function RoomMap({
     }
   }, [selectedShipment, hubs, points])
 
-  // Fetch real OSRM road geometry for the selected courier navigation mission
+  // Fetch real OSRM road geometry
   const { data: routingData } = useSWR<{
     code: string
     coordinates: [number, number][]
@@ -265,7 +352,6 @@ export function RoomMap({
     const { role, batchSize, custLat, custLng } = routeParams
 
     if (role === "FIRST_MILE") {
-      // First-mile pin: show origin hub as the destination (where the courier is heading to drop the parcel).
       return {
         coordinates: [routeParams.destLng, routeParams.destLat],
         label: selectedShipment.origin_hub_id?.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) || "Origin Hub",
@@ -276,7 +362,6 @@ export function RoomMap({
     }
 
     if (role === "LAST_MILE" && batchSize > 1) {
-      // Multi-stop last-mile: scatter stop dots deterministically around the customer delivery zone.
       const extId = selectedShipment.external_id ?? selectedShipment.id
       const stopCount = Math.min(batchSize, 6)
       const currentStopIdx = Math.min(selectedShipment.stops_done ?? 0, stopCount - 1)
@@ -296,7 +381,6 @@ export function RoomMap({
         })
       }
       return {
-        // Destination pin points to the active target stop with ETA
         coordinates: [routeParams.destLng, routeParams.destLat],
         label: `Drop #${currentStopIdx + 1} of ${batchSize} (${toTitleCase(selectedShipment.destination_zone) || "Delivery"})`,
         etaMin: routingData?.duration_min ?? Math.max(5, Math.round((selectedShipment.predicted_delay_hours ?? 0.25) * 60 + 8)),
@@ -305,7 +389,6 @@ export function RoomMap({
       }
     }
 
-    // Default single-drop or linehaul.
     return {
       coordinates: [routeParams.destLng, routeParams.destLat],
       label: toTitleCase(selectedShipment.destination_zone) || "Customer Delivery Address",
@@ -315,7 +398,7 @@ export function RoomMap({
     }
   }, [selectedShipment, routeParams, routingData])
 
-  // Prefetch OSRM road geometry for active couriers to make click selection instantaneous.
+  // Prefetch OSRM geometry
   useEffect(() => {
     if (typeof window === "undefined" || !points || points.length === 0) return
     const timer = setTimeout(() => {
@@ -324,22 +407,25 @@ export function RoomMap({
         if (!p.id) continue
         const ship = data?.shipments?.find((s) => s.id === p.id)
         if (!ship) continue
-        
-        const originHub = hubList.find((h) => h.id === ship.origin_hub_id)
-        const hubLat = originHub ? originHub.lat : -6.175400
-        const hubLng = originHub ? originHub.lng : 106.827200
-        const custLat = ship.customer_lat ?? (hubLat - 0.015)
-        const custLng = ship.customer_lng ?? (hubLng + 0.015)
+
+        const hubCoord = getHubCoordinates(ship.origin_hub_id, hubList)
+        const hubLat = hubCoord.lat
+        const hubLng = hubCoord.lng
+        const custLat = (ship.customer_lat != null && Number.isFinite(ship.customer_lat)) ? ship.customer_lat : (hubLat - 0.015)
+        const custLng = (ship.customer_lng != null && Number.isFinite(ship.customer_lng)) ? ship.customer_lng : (hubLng + 0.015)
         const role = ship.courier_role ?? "LAST_MILE"
         const batchSize = Math.max(1, ship.courier_batch_size ?? 1)
-        
+
         let startLat = p.coordinates[1]
         let startLng = p.coordinates[0]
         let destLat = custLat
         let destLng = custLng
-        
+
         if (role === "FIRST_MILE") {
-          startLat = custLat; startLng = custLng; destLat = hubLat; destLng = hubLng;
+          startLat = custLat
+          startLng = custLng
+          destLat = hubLat
+          destLng = hubLng
         } else if (role === "LAST_MILE" && batchSize > 1) {
           const extId = ship.external_id ?? ship.id
           const stopCount = Math.min(batchSize, 6)
@@ -351,9 +437,8 @@ export function RoomMap({
           destLat = custLat + (((h >> 4) & 0xff) / 255 - 0.5) * 0.018
           destLng = custLng + (((h >> 12) & 0xff) / 255 - 0.5) * 0.018
         }
-        
+
         const url = `/api/routing?origin=${startLat},${startLng}&destination=${destLat},${destLng}`
-        // Use standard fetch so browser caches it for SWR
         fetch(url).catch(() => {})
       }
     }, 1000)
@@ -363,21 +448,38 @@ export function RoomMap({
   const focusPoint = useMemo(() => {
     if (!hubFilter) return null
     const hubList = hubs?.hubs && hubs.hubs.length > 0 ? hubs.hubs : DEFAULT_HUBS
-    const found = hubList.find((h) => h.id === hubFilter)
-    return found ? ([found.lng, found.lat] as [number, number]) : null
+    const coord = getHubCoordinates(hubFilter, hubList)
+    if (Number.isFinite(coord.lat) && Number.isFinite(coord.lng)) {
+      return [coord.lng, coord.lat] as [number, number]
+    }
+    return null
   }, [hubFilter, hubs])
 
   const hubMarkers = useMemo(() => {
     const rows = data?.shipments ?? []
     const hubList = hubs?.hubs && hubs.hubs.length > 0 ? hubs.hubs : DEFAULT_HUBS
-    return hubList.map((h) => {
-      const count = rows.filter((r) => r.origin_hub_id === h.id).length
+    const allHubIds = Array.from(
+      new Set([
+        ...DEFAULT_HUBS.map((h) => h.id),
+        ...hubList.map((h) => h.id || (h as any).hub_id).filter(Boolean),
+      ])
+    )
+    return allHubIds.map((id) => {
+      const defaultHub = DEFAULT_HUBS_MAP.get(id)
+      const apiHub = hubList.find((h) => h.id === id || (h as any).hub_id === id)
+      const coord = getHubCoordinates(id, hubList)
+      const name =
+        defaultHub?.name ??
+        apiHub?.name ??
+        (apiHub as any)?.hub_name ??
+        toTitleCase(id)
+      const count = rows.filter((r) => r.origin_hub_id === id).length
       return {
-        id: h.id,
-        name: h.name,
-        coordinates: [h.lng, h.lat] as [number, number],
+        id,
+        name,
+        coordinates: [coord.lng, coord.lat] as [number, number],
         activeShipmentCount: count,
-        isSelected: hubFilter === h.id,
+        isSelected: hubFilter === id,
       }
     })
   }, [hubs, data, hubFilter])
@@ -389,7 +491,16 @@ export function RoomMap({
   }
 
   return (
-    <div className="relative w-full overflow-hidden rounded-xl border border-border/80 shadow-xs">
+    <div
+      ref={containerRef}
+      className={cn(
+        "relative w-full overflow-hidden transition-all duration-200",
+        isFullscreen
+          ? "fixed inset-0 z-50 h-screen w-screen bg-background"
+          : "rounded-xl border border-border/80 shadow-xs"
+      )}
+    >
+      {/* Primary Map - Clean & Sized Generously */}
       <RouteMap
         points={points}
         hubs={hubMarkers}
@@ -397,12 +508,41 @@ export function RoomMap({
         roadGeometry={routingData?.coordinates}
         destinationPin={destinationPin}
         focusPoint={focusPoint}
-        className="h-[360px] lg:h-[400px] w-full"
+        className={cn("w-full", isFullscreen ? "h-screen w-screen" : "h-[360px] lg:h-[400px]")}
         onMarkerClick={selectWaybill}
         onHubClick={handleHubClick}
       />
 
-      {/* Floating Active Driver Navigation HUD Card (Uber and Locus style) */}
+      {/* Sleek Minimal Fullscreen Toggle Button */}
+      <div className="absolute top-3 right-3 z-[1000]">
+        <Button
+          variant="secondary"
+          size="sm"
+          className="h-8 px-2.5 text-xs font-medium gap-1.5 bg-card/90 backdrop-blur-md border border-border/80 shadow-md hover:bg-card text-foreground transition-all active:scale-95"
+          onClick={toggleFullscreen}
+          title={isFullscreen ? "Exit Fullscreen (ESC)" : "View Fullscreen (F)"}
+        >
+          {isFullscreen ? (
+            <>
+              <Minimize2 className="h-3.5 w-3.5" />
+              <span>Exit Fullscreen</span>
+              <kbd className="hidden sm:inline-block px-1 py-0.2 rounded bg-muted text-[10px] font-mono text-muted-foreground ml-0.5">
+                ESC
+              </kbd>
+            </>
+          ) : (
+            <>
+              <Maximize2 className="h-3.5 w-3.5" />
+              <span>Fullscreen</span>
+              <kbd className="hidden sm:inline-block px-1 py-0.2 rounded bg-muted text-[10px] font-mono text-muted-foreground ml-0.5">
+                F
+              </kbd>
+            </>
+          )}
+        </Button>
+      </div>
+
+      {/* Floating Active Driver Navigation HUD Card */}
       {selectedShipment && !isDrawerOpen ? (
         <div className="absolute bottom-3 left-3 right-3 sm:right-auto sm:max-w-md z-[1000] bg-card/95 backdrop-blur-md border border-border/90 rounded-xl p-3 shadow-xl transition-all duration-200">
           <div className="flex items-start justify-between gap-2 pb-2 border-b border-border/60">
@@ -414,7 +554,7 @@ export function RoomMap({
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span className="text-xs font-bold text-foreground truncate">
-                    {resolveCarrierAndDriver(selectedShipment).driverName || "Courier Driver"}
+                    {resolveCarrierAndDriver(selectedShipment).driverName || "Fleet Driver"}
                   </span>
                   <span className="font-mono text-[10px] text-muted-foreground">
                     ({resolveCarrierAndDriver(selectedShipment).partnerName})
@@ -455,7 +595,7 @@ export function RoomMap({
               </strong>
             </div>
             <div className="rounded-lg bg-muted/50 p-1.5 border border-border/40">
-              <span className="text-[9px] text-muted-foreground block">OSRM Road</span>
+              <span className="text-[9px] text-muted-foreground block">OSRM Distance</span>
               <strong className="text-foreground">
                 {routingData?.distance_km ?? selectedShipment.distance_km ?? 8.5} km
               </strong>
@@ -471,13 +611,14 @@ export function RoomMap({
           <div className="flex items-center justify-between gap-2 pt-1">
             <div className="flex items-center gap-1.5">
               <span
-                className={`h-2 w-2 rounded-full ${
+                className={cn(
+                  "h-2 w-2 rounded-full",
                   (((selectedShipment.delay_probability ?? 0) * 100) || (selectedShipment.sla_risk_score ?? 0)) >= 70
                     ? "bg-red-500"
                     : (((selectedShipment.delay_probability ?? 0) * 100) || (selectedShipment.sla_risk_score ?? 0)) >= 35
                     ? "bg-amber-500"
                     : "bg-emerald-500"
-                }`}
+                )}
               />
               <span className="text-[10px] font-mono text-muted-foreground">
                 SLA Risk:{" "}
@@ -490,7 +631,9 @@ export function RoomMap({
                       : "text-emerald-600 dark:text-emerald-400"
                   }
                 >
-                  {(((selectedShipment.delay_probability ?? 0) * 100) || selectedShipment.sla_risk_score) ? `${(((selectedShipment.delay_probability ?? 0) * 100) || (selectedShipment.sla_risk_score ?? 0)).toFixed(0)}%` : "Normal"}
+                  {(((selectedShipment.delay_probability ?? 0) * 100) || selectedShipment.sla_risk_score)
+                    ? `${(((selectedShipment.delay_probability ?? 0) * 100) || (selectedShipment.sla_risk_score ?? 0)).toFixed(0)}%`
+                    : "Normal"}
                 </strong>
               </span>
             </div>

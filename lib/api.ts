@@ -180,6 +180,7 @@ export type RecentAlert = {
   sla_risk_score: number;
   intervention: string;
   created_at: string;
+  status?: string;
 };
 
 export type RouteSolution = {
