@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useMemo, useEffect } from "react"
+import { createPortal } from "react-dom"
 import useSWR, { mutate } from "swr"
 import {
   SparklesIcon,
@@ -9,6 +10,8 @@ import {
   ShieldCheckIcon,
   RefreshCwIcon,
   CompassIcon,
+  Maximize2,
+  Minimize2,
 } from "lucide-react"
 
 import dynamic from "next/dynamic"
@@ -16,7 +19,7 @@ import dynamic from "next/dynamic"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { apiFetch, type ShipmentDetail } from "@/lib/api"
-import { formatHubName, toTitleCase } from "@/lib/utils"
+import { cn, formatHubName, toTitleCase } from "@/lib/utils"
 
 const internalFetch = (url: string) => fetch(url).then((r) => r.json())
 
@@ -149,6 +152,37 @@ export function RemediateTab({ id }: { id: string }) {
   const [approving, setApproving] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [dispatchProgress, setDispatchProgress] = useState(0)
+  const [isFullscreen, setIsFullscreen] = useState(false)
+
+  // Listen to Escape & F keys to toggle fullscreen simulation map
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName?.toLowerCase()
+      if (tag === "input" || tag === "textarea") return
+
+      if (e.key === "Escape" && isFullscreen) {
+        setIsFullscreen(false)
+      } else if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault()
+        setIsFullscreen((prev) => !prev)
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [isFullscreen])
+
+  // Lock body scroll when fullscreen
+  useEffect(() => {
+    if (isFullscreen) {
+      document.body.style.overflow = "hidden"
+    } else {
+      document.body.style.overflow = ""
+    }
+    return () => {
+      document.body.style.overflow = ""
+    }
+  }, [isFullscreen])
 
   const { data: shipment } = useSWR<ShipmentDetail>(
     `/shipments/${id}`,
@@ -561,6 +595,16 @@ export function RemediateTab({ id }: { id: string }) {
           <div className="flex items-center gap-2 shrink-0">
             <Button
               size="sm"
+              variant="outline"
+              className="h-7 px-2.5 text-xs gap-1.5 font-medium transition-all active:scale-95"
+              onClick={() => setIsFullscreen(true)}
+              title="View Fullscreen (F)"
+            >
+              <Maximize2 className="h-3 w-3" />
+              <span>Fullscreen</span>
+            </Button>
+            <Button
+              size="sm"
               variant={isSimulating ? "secondary" : "outline"}
               className="h-7 text-xs gap-1.5 font-medium transition-all active:scale-95"
               disabled={isSimulating}
@@ -582,6 +626,21 @@ export function RemediateTab({ id }: { id: string }) {
             profileColor={selectedProfile === "fastest" ? "var(--warning)" : selectedProfile === "eco_saver" ? "var(--success)" : "var(--primary)"}
             className="h-full w-full"
           />
+          <div className="absolute top-2.5 right-2.5 z-[1000]">
+            <Button
+              variant="secondary"
+              size="sm"
+              className="h-7 px-2.5 text-xs font-medium gap-1.5 bg-card/90 backdrop-blur-md border border-border/80 shadow-md hover:bg-card text-foreground transition-all active:scale-95"
+              onClick={() => setIsFullscreen(true)}
+              title="View Fullscreen (F)"
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+              <span>Fullscreen</span>
+              <kbd className="hidden sm:inline-block px-1 py-0.2 rounded bg-muted text-[10px] font-mono text-muted-foreground ml-0.5">
+                F
+              </kbd>
+            </Button>
+          </div>
         </div>
 
         {/* Route Visual Legend */}
@@ -735,6 +794,158 @@ export function RemediateTab({ id }: { id: string }) {
           </>
         )}
       </Button>
+
+      {/* Fullscreen Route Dry-Run Simulation Viewport */}
+      {isFullscreen && typeof document !== "undefined"
+        ? createPortal(
+            <div className="fixed inset-0 z-[9999] h-screen w-screen bg-background flex flex-col overflow-hidden animate-in fade-in duration-200">
+              {/* Header Bar */}
+              <div className="flex items-center justify-between px-4 py-3 border-b bg-card/95 backdrop-blur-md shrink-0 z-10 gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary border border-primary/20 shrink-0">
+                    <CompassIcon className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-sm font-bold text-foreground">Route Dry-Run Simulation</span>
+                      <span className="font-mono text-xs text-muted-foreground font-medium">({id})</span>
+                      <Badge variant="outline" className={`text-[10px] font-semibold ${activeProfile.badgeColor}`}>
+                        {activeProfile.badge}
+                      </Badge>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground hidden sm:block truncate">
+                      Full-viewport simulation comparing baseline dispatch vs candidate corridor
+                    </p>
+                  </div>
+                </div>
+
+                {/* Profile Selector Pills */}
+                <div className="hidden sm:flex items-center gap-1 bg-muted/60 p-1 rounded-lg border border-border/60">
+                  {(["balanced", "fastest", "eco_saver"] as const).map((pKey) => {
+                    const p = profiles[pKey]
+                    const isActive = selectedProfile === pKey
+                    return (
+                      <button
+                        key={pKey}
+                        type="button"
+                        onClick={() => setSelectedProfile(pKey)}
+                        className={cn(
+                          "px-2.5 py-1 text-xs font-semibold rounded-md transition-all",
+                          isActive
+                            ? "bg-card text-foreground shadow-xs border border-border/80"
+                            : "text-muted-foreground hover:text-foreground"
+                        )}
+                      >
+                        {p.title}
+                      </button>
+                    )
+                  })}
+                </div>
+
+                {/* Action Controls */}
+                <div className="flex items-center gap-2 shrink-0">
+                  <Button
+                    size="sm"
+                    variant={isSimulating ? "secondary" : "default"}
+                    className="h-8 text-xs gap-1.5 font-medium transition-all active:scale-95"
+                    disabled={isSimulating}
+                    onClick={runDryRunSimulation}
+                  >
+                    <PlayIcon className={`h-3.5 w-3.5 ${isSimulating ? "animate-spin text-primary" : "fill-current"}`} />
+                    <span>{isSimulating ? `Simulating (${simulationProgress}%)...` : "Play Transit Leg"}</span>
+                  </Button>
+
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 px-2.5 text-xs font-medium gap-1.5 bg-card/90 border border-border/80 shadow-xs hover:bg-muted text-foreground transition-all active:scale-95"
+                    onClick={() => setIsFullscreen(false)}
+                    title="Exit Fullscreen (ESC)"
+                  >
+                    <Minimize2 className="h-3.5 w-3.5" />
+                    <span>Exit Fullscreen</span>
+                    <kbd className="hidden sm:inline-block px-1 py-0.2 rounded bg-muted text-[10px] font-mono text-muted-foreground ml-0.5">
+                      ESC
+                    </kbd>
+                  </Button>
+                </div>
+              </div>
+
+              {/* Map Canvas */}
+              <div className="relative flex-1 w-full h-full min-h-0">
+                <SimulationMap
+                  baselinePath={activeBaselineCoords}
+                  candidatePath={activeCandidateCoords}
+                  points={mapWaypoints}
+                  progressPct={simulationProgress}
+                  profileColor={
+                    selectedProfile === "fastest"
+                      ? "var(--warning)"
+                      : selectedProfile === "eco_saver"
+                      ? "var(--success)"
+                      : "var(--primary)"
+                  }
+                  className="h-full w-full rounded-none border-0"
+                />
+
+                {/* Floating Telemetry & Legend HUD */}
+                <div className="absolute bottom-4 left-4 z-[1000] max-w-sm sm:max-w-md w-full bg-card/95 backdrop-blur-md border border-border/90 rounded-xl p-3.5 shadow-2xl">
+                  <div className="flex items-center justify-between pb-2 border-b border-border/60">
+                    <span className="text-xs font-bold text-foreground">Simulation Telemetry</span>
+                    <span className="font-mono text-[11px] text-muted-foreground font-medium">
+                      {simulationProgress > 0 ? `${simulationProgress}% Cleared` : "Ready"}
+                    </span>
+                  </div>
+
+                  <div className="mt-2 grid grid-cols-4 gap-1.5 text-center font-mono text-[11px]">
+                    <div className="rounded-lg bg-muted/50 p-1.5 border border-border/40">
+                      <span className="text-[9px] text-muted-foreground block font-sans">Time</span>
+                      <strong className="text-foreground">{activeProfile.timeMin}m</strong>
+                      <span className="text-[9px] text-success block font-sans">{activeProfile.timeDeltaMin}m</span>
+                    </div>
+                    <div className="rounded-lg bg-muted/50 p-1.5 border border-border/40">
+                      <span className="text-[9px] text-muted-foreground block font-sans">Distance</span>
+                      <strong className="text-foreground">{activeProfile.distanceKm} km</strong>
+                    </div>
+                    <div className="rounded-lg bg-muted/50 p-1.5 border border-border/40">
+                      <span className="text-[9px] text-muted-foreground block font-sans">Fuel Cost</span>
+                      <strong className="text-foreground">Rp{activeProfile.fuelCostIdr.toLocaleString("id-ID")}</strong>
+                    </div>
+                    <div className="rounded-lg bg-muted/50 p-1.5 border border-border/40">
+                      <span className="text-[9px] text-muted-foreground block font-sans">CO2</span>
+                      <strong className="text-foreground">{activeProfile.co2Kg} kg</strong>
+                    </div>
+                  </div>
+
+                  <div className="mt-2.5 pt-2 border-t border-border/60 flex items-center justify-between text-[11px] font-mono text-muted-foreground">
+                    <div className="flex items-center gap-3">
+                      <span className="flex items-center gap-1.5">
+                        <span className="h-0.5 w-3.5 border-b-2 border-dashed border-destructive inline-block" />
+                        <span>Baseline Route</span>
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <span
+                          className="h-1.5 w-3.5 rounded-full inline-block"
+                          style={{
+                            backgroundColor:
+                              selectedProfile === "fastest"
+                                ? "var(--warning)"
+                                : selectedProfile === "eco_saver"
+                                ? "var(--success)"
+                                : "var(--primary)",
+                          }}
+                        />
+                        <span className="text-foreground font-medium">{activeProfile.title}</span>
+                      </span>
+                    </div>
+                    <span className="text-[10px] text-muted-foreground">OSRM Geometry</span>
+                  </div>
+                </div>
+              </div>
+            </div>,
+            document.body
+          )
+        : null}
     </div>
   )
 }
